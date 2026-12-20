@@ -151,7 +151,7 @@ export function DashboardShell({
         </main>
 
         <footer className="px-4 pb-6 text-center text-xs text-muted-foreground sm:px-6 lg:px-10 lg:text-left">
-          Rokto · Phase 1 workspace · Keep your profile current.
+          Rokto · Donation coordination workspace · Keep your profile current.
         </footer>
       </div>
     </div>

@@ -1,5 +1,7 @@
 import {
   ClipboardList,
+  Droplets,
+  FilePlus2,
   LayoutDashboard,
   UserRound,
   UsersRound,
@@ -14,28 +16,42 @@ export interface NavItem {
 }
 
 /**
- * Role-specific navigation. Donors keep a focused account menu, volunteers
- * get a shortcut to their on-ground notes, and admins additionally unlock
- * user management. Authorization is always re-checked on the server.
+ * Role-specific navigation. Authorization for every destination is always
+ * re-checked on the server; hiding a link is only a usability aid.
  */
 export const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
   donor: [
-    { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
-    { label: "My profile", href: "/dashboard/profile", icon: UserRound },
-  ],
-  volunteer: [
-    { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
+    { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
     {
-      label: "Volunteer notes",
-      href: "/dashboard#volunteer-notes",
+      label: "My Donation Requests",
+      href: "/dashboard/my-donation-requests",
       icon: ClipboardList,
     },
-    { label: "My profile", href: "/dashboard/profile", icon: UserRound },
+    {
+      label: "Create Donation Request",
+      href: "/dashboard/create-donation-request",
+      icon: FilePlus2,
+    },
+    { label: "Profile", href: "/dashboard/profile", icon: UserRound },
+  ],
+  volunteer: [
+    { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+    {
+      label: "All Blood Donation Requests",
+      href: "/dashboard/all-blood-donation-request",
+      icon: Droplets,
+    },
+    { label: "Profile", href: "/dashboard/profile", icon: UserRound },
   ],
   admin: [
-    { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
-    { label: "Users", href: "/dashboard/users", icon: UsersRound },
-    { label: "My profile", href: "/dashboard/profile", icon: UserRound },
+    { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+    { label: "All Users", href: "/dashboard/all-users", icon: UsersRound },
+    {
+      label: "All Blood Donation Requests",
+      href: "/dashboard/all-blood-donation-request",
+      icon: Droplets,
+    },
+    { label: "Profile", href: "/dashboard/profile", icon: UserRound },
   ],
 };
 
