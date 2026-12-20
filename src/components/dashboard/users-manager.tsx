@@ -7,9 +7,12 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleCheck,
+  EllipsisVertical,
+  HeartHandshake,
   Loader2,
   RefreshCw,
   Search,
+  ShieldCheck,
   UserRoundX,
   X,
 } from "lucide-react";
@@ -32,6 +35,14 @@ import {
   AvatarImage,
 } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -50,9 +61,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ForbiddenState } from "@/components/dashboard/forbidden-state";
+import { SessionExpiredState } from "@/components/dashboard/request-states";
 import { StatusPill } from "@/components/dashboard/status-pill";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { useSignOut } from "@/hooks/use-sign-out";
 import {
   apiFetch,
   ApiError,
@@ -65,52 +76,42 @@ import {
 import {
   ROLE_LABELS,
   STATUS_LABELS,
-  USER_ROLES,
   type AccountStatus,
   type UserRole,
 } from "@/lib/blood";
-import { formatDate, getInitials } from "@/lib/format";
+import { getInitials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 10;
+const HEAD_CLASSES =
+  "h-11 text-[0.68rem] font-bold tracking-[0.14em] text-muted-foreground uppercase";
+const SELECT_TRIGGER_CLASSES =
+  "h-10 w-full rounded-lg border-input bg-background/60 text-sm sm:w-[10.5rem]";
 
-type RoleFilter = UserRole | "all";
 type StatusFilter = AccountStatus | "all";
+
+type UserAction =
+  | { kind: "status"; user: ApiUser; nextStatus: AccountStatus }
+  | { kind: "role"; user: ApiUser; nextRole: UserRole };
 
 type LoadedResult =
   | { key: string; kind: "success"; data: UsersListResponse }
-  | {
-      key: string;
-      kind: "error";
-      message: string;
-      forbidden?: boolean;
-      unauthorized?: boolean;
-    };
-
-const SELECT_TRIGGER_CLASSES =
-  "h-10 w-full rounded-lg border-input bg-background/60 text-sm sm:w-[9.5rem]";
+  | { key: string; kind: "error"; message: string; status: number };
 
 export function UsersManager({ currentUserId }: { currentUserId: string }) {
-  const { signOut, isPending: isSigningOut } = useSignOut();
-
   const [searchInput, setSearchInput] = useState("");
-  const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [page, setPage] = useState(1);
   const [reloadToken, setReloadToken] = useState(0);
   const debouncedSearch = useDebouncedValue(searchInput, 350);
 
   const [result, setResult] = useState<LoadedResult | null>(null);
-  const [pendingRoleId, setPendingRoleId] = useState<string | null>(null);
-  const [pendingStatusId, setPendingStatusId] = useState<string | null>(null);
-  const [statusTarget, setStatusTarget] = useState<{
-    user: ApiUser;
-    nextStatus: AccountStatus;
-  } | null>(null);
-  const [statusError, setStatusError] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<UserAction | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [isMutating, setIsMutating] = useState(false);
 
   const normalizedSearch = debouncedSearch.trim();
-  const requestKey = `${normalizedSearch.toLowerCase()}|${roleFilter}|${statusFilter}|${page}|${reloadToken}`;
+  const requestKey = `${normalizedSearch.toLowerCase()}|${statusFilter}|${page}|${reloadToken}`;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -119,7 +120,6 @@ export function UsersManager({ currentUserId }: { currentUserId: string }) {
       limit: String(PAGE_SIZE),
     });
     if (normalizedSearch) params.set("search", normalizedSearch);
-    if (roleFilter !== "all") params.set("role", roleFilter);
     if (statusFilter !== "all") params.set("status", statusFilter);
 
     apiFetch<UsersListResponse>(`/api/users?${params.toString()}`, {
@@ -131,33 +131,28 @@ export function UsersManager({ currentUserId }: { currentUserId: string }) {
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted || isAbortError(error)) return;
-        const apiError = error instanceof ApiError ? error : null;
         setResult({
           key: requestKey,
           kind: "error",
           message: getErrorMessage(error),
-          forbidden: apiError?.status === 403,
-          unauthorized: apiError?.status === 401,
+          status: error instanceof ApiError ? error.status : 0,
         });
       });
 
     return () => controller.abort();
-  }, [requestKey, normalizedSearch, roleFilter, statusFilter, page]);
+  }, [normalizedSearch, page, requestKey, statusFilter]);
 
   const isFetching = result?.key !== requestKey;
   const current = result?.key === requestKey ? result : null;
-  const data = result?.kind === "success" ? result.data : null;
+  const data = current?.kind === "success" ? current.data : null;
   const errorState = current?.kind === "error" ? current : null;
   const isInitialLoading = isFetching && !data;
 
   const hasFilters =
-    searchInput.trim().length > 0 ||
-    roleFilter !== "all" ||
-    statusFilter !== "all";
+    searchInput.trim().length > 0 || statusFilter !== "all";
 
   function clearFilters() {
     setSearchInput("");
-    setRoleFilter("all");
     setStatusFilter("all");
     setPage(1);
   }
@@ -181,24 +176,59 @@ export function UsersManager({ currentUserId }: { currentUserId: string }) {
     setReloadToken((value) => value + 1);
   }
 
-  async function handleRoleChange(target: ApiUser, nextRole: UserRole) {
-    if (nextRole === target.role) return;
-    setPendingRoleId(target.id);
+  function requestAction(action: UserAction) {
+    setActionError(null);
+    setPendingAction(action);
+  }
+
+  function closeActionDialog() {
+    if (isMutating) return;
+    setPendingAction(null);
+    setActionError(null);
+  }
+
+  async function confirmAction() {
+    if (!pendingAction || isMutating) return;
+    const { user: target } = pendingAction;
+    setIsMutating(true);
+    setActionError(null);
+
     try {
-      const { user: updated } = await apiFetch<MeResponse>(
-        `/api/users/${encodeURIComponent(target.id)}/role`,
-        { method: "PATCH", body: { role: nextRole } },
-      );
-      applyUpdatedUser(updated);
-      reload();
-      const label = ROLE_LABELS[updated.role].toLowerCase();
-      toast.success("Role updated", {
-        description: `${updated.name} is now ${label === "administrator" ? "an" : "a"} ${label}.`,
-      });
+      if (pendingAction.kind === "status") {
+        const nextStatus = pendingAction.nextStatus;
+        const { user: updated } = await apiFetch<MeResponse>(
+          `/api/users/${encodeURIComponent(target.id)}/status`,
+          { method: "PATCH", body: { status: nextStatus } },
+        );
+        applyUpdatedUser(updated);
+        setPendingAction(null);
+        reload();
+        toast.success(
+          nextStatus === "blocked" ? "Account blocked" : "Account unblocked",
+          {
+            description:
+              nextStatus === "blocked"
+                ? `${updated.name} has been signed out and can no longer sign in.`
+                : `${updated.name} can sign in and use their account again.`,
+          },
+        );
+      } else {
+        const nextRole = pendingAction.nextRole;
+        const { user: updated } = await apiFetch<MeResponse>(
+          `/api/users/${encodeURIComponent(target.id)}/role`,
+          { method: "PATCH", body: { role: nextRole } },
+        );
+        applyUpdatedUser(updated);
+        setPendingAction(null);
+        reload();
+        toast.success("Role updated", {
+          description: `${updated.name} is now ${
+            nextRole === "admin" ? "an administrator" : "a volunteer"
+          }.`,
+        });
+      }
     } catch (error) {
-      toast.error("Couldn't update role", {
-        description: getErrorMessage(error),
-      });
+      setActionError(getErrorMessage(error));
       if (
         error instanceof ApiError &&
         [401, 403, 404, 409].includes(error.status)
@@ -206,100 +236,31 @@ export function UsersManager({ currentUserId }: { currentUserId: string }) {
         reload();
       }
     } finally {
-      setPendingRoleId(null);
+      setIsMutating(false);
     }
   }
 
-  function requestStatusChange(member: ApiUser) {
-    setStatusError(null);
-    setStatusTarget({
-      user: member,
-      nextStatus: member.status === "active" ? "blocked" : "active",
-    });
-  }
-
-  function closeStatusDialog() {
-    if (pendingStatusId) return;
-    setStatusTarget(null);
-    setStatusError(null);
-  }
-
-  async function confirmStatusChange() {
-    if (!statusTarget) return;
-    const { user: target, nextStatus } = statusTarget;
-    setPendingStatusId(target.id);
-    setStatusError(null);
-
-    try {
-      const { user: updated } = await apiFetch<MeResponse>(
-        `/api/users/${encodeURIComponent(target.id)}/status`,
-        { method: "PATCH", body: { status: nextStatus } },
-      );
-      applyUpdatedUser(updated);
-      setStatusTarget(null);
-      reload();
-      toast.success(
-        nextStatus === "blocked" ? "Account blocked" : "Account unblocked",
-        {
-          description:
-            nextStatus === "blocked"
-              ? `${updated.name} has been signed out and can no longer sign in.`
-              : `${updated.name} can sign in and use their account again.`,
-        },
-      );
-    } catch (error) {
-      setStatusError(getErrorMessage(error));
-      if (
-        error instanceof ApiError &&
-        [401, 403, 404, 409].includes(error.status)
-      ) {
-        reload();
-      }
-    } finally {
-      setPendingStatusId(null);
-    }
-  }
-
-  if (errorState?.forbidden) {
+  if (errorState?.status === 403) {
     return (
       <ForbiddenState description="Your account no longer has administrator access. Refresh the page if your role was just changed, or contact another administrator." />
     );
   }
 
-  if (errorState?.unauthorized) {
+  if (errorState?.status === 401) {
     return (
-      <div className="mx-auto flex w-full max-w-xl flex-col items-center rounded-2xl border border-border bg-card px-6 py-14 text-center">
-        <div className="flex size-12 items-center justify-center rounded-xl bg-warning-soft text-warning">
-          <AlertCircle className="size-6" strokeWidth={1.8} />
-        </div>
-        <h2 className="mt-5 font-display text-2xl font-medium tracking-tight text-foreground">
-          Your session has ended
-        </h2>
-        <p className="mt-2.5 max-w-md text-sm leading-relaxed text-muted-foreground">
-          For your security, sign in again to continue managing users.
-        </p>
-        <Button
-          type="button"
-          onClick={() => void signOut()}
-          disabled={isSigningOut}
-          className="mt-6 h-10 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-crimson-deep"
-        >
-          {isSigningOut ? <Loader2 className="size-4 animate-spin" /> : null}
-          {isSigningOut ? "Redirecting…" : "Sign in again"}
-        </Button>
-      </div>
+      <SessionExpiredState description="For your security, sign in again to continue managing users." />
     );
   }
 
   const currentPage = data?.pagination.page ?? page;
   const totalPages = data?.pagination.totalPages ?? 1;
   const total = data?.pagination.total ?? 0;
-  const start = total === 0 ? 0 : Math.min((currentPage - 1) * PAGE_SIZE + 1, total);
+  const start =
+    total === 0 ? 0 : Math.min((currentPage - 1) * PAGE_SIZE + 1, total);
   const end = Math.min(currentPage * PAGE_SIZE, total);
 
   return (
     <div className="space-y-5">
-      {/* Filters */}
       <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative w-full sm:max-w-xs">
@@ -332,50 +293,25 @@ export function UsersManager({ currentUserId }: { currentUserId: string }) {
             ) : null}
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:flex sm:items-center">
-            <Select
-              value={roleFilter}
-              onValueChange={(value) => {
-                setRoleFilter(value as RoleFilter);
-                setPage(1);
-              }}
+          <Select
+            value={statusFilter}
+            onValueChange={(value) => {
+              setStatusFilter(value as StatusFilter);
+              setPage(1);
+            }}
+          >
+            <SelectTrigger
+              aria-label="Filter by account status"
+              className={SELECT_TRIGGER_CLASSES}
             >
-              <SelectTrigger
-                aria-label="Filter by role"
-                className={SELECT_TRIGGER_CLASSES}
-              >
-                <SelectValue placeholder="All roles" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All roles</SelectItem>
-                {USER_ROLES.map((role) => (
-                  <SelectItem key={role} value={role}>
-                    {ROLE_LABELS[role]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Select
-              value={statusFilter}
-              onValueChange={(value) => {
-                setStatusFilter(value as StatusFilter);
-                setPage(1);
-              }}
-            >
-              <SelectTrigger
-                aria-label="Filter by status"
-                className={SELECT_TRIGGER_CLASSES}
-              >
-                <SelectValue placeholder="All statuses" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All statuses</SelectItem>
-                <SelectItem value="active">{STATUS_LABELS.active}</SelectItem>
-                <SelectItem value="blocked">{STATUS_LABELS.blocked}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+              <SelectValue placeholder="All statuses" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="active">{STATUS_LABELS.active}</SelectItem>
+              <SelectItem value="blocked">{STATUS_LABELS.blocked}</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
 
         <div className="flex items-center justify-end gap-2">
@@ -443,7 +379,7 @@ export function UsersManager({ currentUserId }: { currentUserId: string }) {
           </h2>
           <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
             {hasFilters
-              ? "Try a different name, email, role or status. Resetting the filters shows every account."
+              ? "Try a different name, email or status. Resetting the filters shows every account."
               : "When people register for Rokto they will appear here for review."}
           </p>
           {hasFilters ? (
@@ -467,169 +403,182 @@ export function UsersManager({ currentUserId }: { currentUserId: string }) {
             )}
             aria-busy={isFetching}
           >
-            <div className="overflow-x-auto">
-              <Table className="min-w-[680px]">
-                <TableHeader>
-                  <TableRow className="border-border bg-muted/45 hover:bg-muted/45">
-                    <TableHead className="h-11 pl-5 text-[0.68rem] font-bold tracking-[0.14em] text-muted-foreground uppercase">
-                      Account
-                    </TableHead>
-                    <TableHead className="h-11 text-[0.68rem] font-bold tracking-[0.14em] text-muted-foreground uppercase">
-                      Blood
-                    </TableHead>
-                    <TableHead className="hidden h-11 text-[0.68rem] font-bold tracking-[0.14em] text-muted-foreground uppercase md:table-cell">
-                      Location
-                    </TableHead>
-                    <TableHead className="h-11 text-[0.68rem] font-bold tracking-[0.14em] text-muted-foreground uppercase">
-                      Role
-                    </TableHead>
-                    <TableHead className="h-11 text-[0.68rem] font-bold tracking-[0.14em] text-muted-foreground uppercase">
-                      Status &amp; access
-                    </TableHead>
-                    <TableHead className="hidden h-11 pr-5 text-right text-[0.68rem] font-bold tracking-[0.14em] text-muted-foreground uppercase lg:table-cell">
-                      Joined
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data.users.map((member) => {
-                    const isSelf = member.id === currentUserId;
-                    const rolePending = pendingRoleId === member.id;
-                    const statusPending = pendingStatusId === member.id;
-                    const busy = rolePending || statusPending;
+            <Table className="min-w-[860px]">
+              <TableHeader>
+                <TableRow className="border-border bg-muted/45 hover:bg-muted/45">
+                  <TableHead className={`${HEAD_CLASSES} w-16 pl-5`}>
+                    Avatar
+                  </TableHead>
+                  <TableHead className={HEAD_CLASSES}>Email</TableHead>
+                  <TableHead className={HEAD_CLASSES}>Name</TableHead>
+                  <TableHead className={HEAD_CLASSES}>Role</TableHead>
+                  <TableHead className={HEAD_CLASSES}>Status</TableHead>
+                  <TableHead className={`${HEAD_CLASSES} pr-5 text-right`}>
+                    Actions
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {data.users.map((member) => {
+                  const isSelf = member.id === currentUserId;
+                  const canPromote =
+                    member.role === "donor" || member.role === "volunteer";
 
-                    return (
-                      <TableRow
-                        key={member.id}
-                        className="border-border/70 hover:bg-muted/25"
-                      >
-                        <TableCell className="py-3.5 pl-5">
-                          <div className="flex items-center gap-3">
-                            <Avatar className="size-9">
-                              {member.avatarUrl ? (
-                                <AvatarImage
-                                  src={member.avatarUrl}
-                                  alt=""
-                                  referrerPolicy="no-referrer"
-                                />
-                              ) : null}
-                              <AvatarFallback className="bg-primary/[0.08] text-xs font-bold text-primary">
-                                {getInitials(member.name)}
-                              </AvatarFallback>
-                            </Avatar>
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-2">
-                                <p className="max-w-[11rem] truncate text-sm font-semibold text-foreground">
-                                  {member.name}
-                                </p>
-                                {isSelf ? (
-                                  <span className="rounded-md bg-muted px-1.5 py-0.5 text-[0.6rem] font-bold tracking-[0.1em] text-muted-foreground uppercase">
-                                    You
-                                  </span>
-                                ) : null}
-                              </div>
-                              <p className="max-w-[15rem] truncate text-xs text-muted-foreground">
-                                {member.email}
-                              </p>
-                            </div>
-                          </div>
-                        </TableCell>
+                  return (
+                    <TableRow
+                      key={member.id}
+                      className="border-border/70 hover:bg-muted/25"
+                    >
+                      <TableCell className="py-3.5 pl-5">
+                        <Avatar className="size-9">
+                          {member.avatarUrl ? (
+                            <AvatarImage
+                              src={member.avatarUrl}
+                              alt=""
+                              referrerPolicy="no-referrer"
+                            />
+                          ) : null}
+                          <AvatarFallback className="bg-primary/[0.08] text-xs font-bold text-primary">
+                            {getInitials(member.name)}
+                          </AvatarFallback>
+                        </Avatar>
+                      </TableCell>
 
-                        <TableCell className="py-3.5">
-                          {member.bloodGroup ? (
-                            <span className="inline-flex h-7 min-w-11 items-center justify-center rounded-lg bg-crimson-deep px-2 font-display text-[0.83rem] font-semibold text-cream">
-                              {member.bloodGroup}
+                      <TableCell className="py-3.5">
+                        <span
+                          className="block max-w-[15rem] truncate text-sm text-foreground"
+                          title={member.email}
+                        >
+                          {member.email}
+                        </span>
+                      </TableCell>
+
+                      <TableCell className="py-3.5">
+                        <div className="flex items-center gap-2">
+                          <span className="max-w-[11rem] truncate text-sm font-semibold text-foreground">
+                            {member.name}
+                          </span>
+                          {isSelf ? (
+                            <span className="rounded-md bg-muted px-1.5 py-0.5 text-[0.6rem] font-bold tracking-[0.1em] text-muted-foreground uppercase">
+                              You
                             </span>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">—</span>
-                          )}
-                        </TableCell>
+                          ) : null}
+                        </div>
+                      </TableCell>
 
-                        <TableCell className="hidden py-3.5 md:table-cell">
-                          <p className="text-sm text-foreground">
-                            {member.upazila ?? "—"}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {member.district ?? "Not set"}
-                          </p>
-                        </TableCell>
+                      <TableCell className="py-3.5">
+                        <span className="text-sm font-medium text-foreground">
+                          {ROLE_LABELS[member.role]}
+                        </span>
+                      </TableCell>
 
-                        <TableCell className="py-3.5">
-                          <Select
-                            value={member.role}
-                            onValueChange={(value) =>
-                              void handleRoleChange(member, value as UserRole)
-                            }
-                            disabled={isSelf || busy}
-                          >
-                            <SelectTrigger
-                              size="sm"
-                              aria-label={`Role for ${member.name}`}
-                              title={
-                                isSelf
-                                  ? "You cannot change your own role"
-                                  : undefined
-                              }
-                              className="h-8 w-[8.75rem] rounded-lg border-input bg-card text-[0.8rem] font-medium"
+                      <TableCell className="py-3.5">
+                        <StatusPill status={member.status} />
+                      </TableCell>
+
+                      <TableCell className="py-3.5 pr-5 text-right">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Actions for ${member.name}`}
+                              className="size-8 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground data-[state=open]:bg-muted data-[state=open]:text-foreground"
                             >
-                              {rolePending ? (
-                                <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
-                              ) : null}
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {USER_ROLES.map((role) => (
-                                <SelectItem key={role} value={role}>
-                                  {ROLE_LABELS[role]}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </TableCell>
+                              <EllipsisVertical className="size-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent
+                            align="end"
+                            className="w-52 rounded-xl p-1.5"
+                          >
+                            <DropdownMenuLabel className="px-2 py-1.5 text-[0.65rem] font-bold tracking-[0.14em] text-muted-foreground uppercase">
+                              Account actions
+                            </DropdownMenuLabel>
 
-                        <TableCell className="py-3.5">
-                          <div className="flex items-center gap-2">
-                            <StatusPill status={member.status} />
-                            {isSelf ? (
-                              <span className="text-[0.7rem] text-muted-foreground">
-                                Current account
-                              </span>
-                            ) : (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => requestStatusChange(member)}
-                                disabled={busy}
-                                className={cn(
-                                  "h-8 rounded-lg px-2.5 text-xs font-semibold",
-                                  member.status === "active"
-                                    ? "border-border bg-card text-destructive hover:border-destructive/25 hover:bg-destructive/10 hover:text-destructive"
-                                    : "border-success/25 bg-success-soft text-success hover:bg-success/15 hover:text-success",
-                                )}
+                            {member.status === "active" ? (
+                              <DropdownMenuItem
+                                variant="destructive"
+                                disabled={isSelf}
+                                onSelect={() =>
+                                  requestAction({
+                                    kind: "status",
+                                    user: member,
+                                    nextStatus: "blocked",
+                                  })
+                                }
+                                className="gap-2 rounded-lg px-2 py-2 text-sm font-medium"
                               >
-                                {statusPending ? (
-                                  <Loader2 className="size-3.5 animate-spin" />
-                                ) : member.status === "active" ? (
-                                  <Ban className="size-3.5" />
-                                ) : (
-                                  <CircleCheck className="size-3.5" />
-                                )}
-                                {member.status === "active" ? "Block" : "Unblock"}
-                              </Button>
+                                <Ban className="size-4" />
+                                Block account
+                              </DropdownMenuItem>
+                            ) : (
+                              <DropdownMenuItem
+                                onSelect={() =>
+                                  requestAction({
+                                    kind: "status",
+                                    user: member,
+                                    nextStatus: "active",
+                                  })
+                                }
+                                className="gap-2 rounded-lg px-2 py-2 text-sm font-medium"
+                              >
+                                <CircleCheck className="size-4 text-success" />
+                                Unblock account
+                              </DropdownMenuItem>
                             )}
-                          </div>
-                        </TableCell>
 
-                        <TableCell className="hidden py-3.5 pr-5 text-right text-xs whitespace-nowrap text-muted-foreground lg:table-cell">
-                          {formatDate(member.createdAt)}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
+                            {canPromote ? (
+                              <>
+                                <DropdownMenuSeparator className="-mx-1 my-1" />
+                                {member.role === "donor" ? (
+                                  <DropdownMenuItem
+                                    disabled={isSelf}
+                                    onSelect={() =>
+                                      requestAction({
+                                        kind: "role",
+                                        user: member,
+                                        nextRole: "volunteer",
+                                      })
+                                    }
+                                    className="gap-2 rounded-lg px-2 py-2 text-sm font-medium"
+                                  >
+                                    <HeartHandshake className="size-4 text-primary" />
+                                    Make Volunteer
+                                  </DropdownMenuItem>
+                                ) : null}
+                                <DropdownMenuItem
+                                  disabled={isSelf}
+                                  onSelect={() =>
+                                    requestAction({
+                                      kind: "role",
+                                      user: member,
+                                      nextRole: "admin",
+                                    })
+                                  }
+                                  className="gap-2 rounded-lg px-2 py-2 text-sm font-medium"
+                                >
+                                  <ShieldCheck className="size-4 text-primary" />
+                                  Make Admin
+                                </DropdownMenuItem>
+                              </>
+                            ) : null}
+
+                            {isSelf ? (
+                              <p className="mt-1 border-t border-border/80 px-2 pt-2 text-[0.68rem] leading-relaxed text-muted-foreground">
+                                You can&apos;t change your own role or block your
+                                own account.
+                              </p>
+                            ) : null}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -673,118 +622,178 @@ export function UsersManager({ currentUserId }: { currentUserId: string }) {
         </>
       )}
 
-      {/* Confirm status change */}
-      <AlertDialog
-        open={statusTarget !== null}
-        onOpenChange={(open) => {
-          if (!open) closeStatusDialog();
-        }}
-      >
-        <AlertDialogContent className="rounded-2xl p-5 sm:max-w-md">
-          <AlertDialogHeader>
-            <AlertDialogMedia
-              className={cn(
-                "rounded-xl",
-                statusTarget?.nextStatus === "blocked"
-                  ? "bg-destructive/10 text-destructive"
-                  : "bg-success-soft text-success",
-              )}
-            >
-              {statusTarget?.nextStatus === "blocked" ? (
-                <Ban className="size-5" />
-              ) : (
-                <CircleCheck className="size-5" />
-              )}
-            </AlertDialogMedia>
-            <AlertDialogTitle className="font-display text-xl font-medium text-foreground">
-              {statusTarget?.nextStatus === "blocked"
-                ? `Block ${statusTarget.user.name}?`
-                : `Unblock ${statusTarget?.user.name ?? "this account"}?`}
-            </AlertDialogTitle>
-            <AlertDialogDescription className="leading-relaxed">
-              {statusTarget?.nextStatus === "blocked"
-                ? "They will be signed out immediately and won't be able to sign in again until unblocked. Their profile details are kept."
-                : "They will be able to sign in and use their account again with their existing role."}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-
-          {statusTarget ? (
-            <div className="flex items-center gap-3 rounded-xl border border-border/80 bg-background/60 p-3">
-              <Avatar className="size-9">
-                {statusTarget.user.avatarUrl ? (
-                  <AvatarImage
-                    src={statusTarget.user.avatarUrl}
-                    alt=""
-                    referrerPolicy="no-referrer"
-                  />
-                ) : null}
-                <AvatarFallback className="bg-primary/[0.08] text-xs font-bold text-primary">
-                  {getInitials(statusTarget.user.name)}
-                </AvatarFallback>
-              </Avatar>
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-foreground">
-                  {statusTarget.user.name}
-                </p>
-                <p className="truncate text-xs text-muted-foreground">
-                  {statusTarget.user.email} ·{" "}
-                  {ROLE_LABELS[statusTarget.user.role]}
-                </p>
-              </div>
-            </div>
-          ) : null}
-
-          {statusError ? (
-            <Alert
-              variant="destructive"
-              className="rounded-xl border-destructive/25 bg-destructive/5 px-3.5 py-2.5"
-            >
-              <AlertCircle />
-              <AlertDescription className="text-xs text-foreground/75">
-                {statusError}
-              </AlertDescription>
-            </Alert>
-          ) : null}
-
-          <AlertDialogFooter className="rounded-b-2xl">
-            <AlertDialogCancel
-              disabled={Boolean(pendingStatusId)}
-              className="h-10 rounded-lg border-border bg-card px-4 text-sm font-semibold text-foreground"
-            >
-              Cancel
-            </AlertDialogCancel>
-            <AlertDialogAction
-              variant={
-                statusTarget?.nextStatus === "blocked" ? "destructive" : "default"
-              }
-              disabled={Boolean(pendingStatusId)}
-              onClick={(event) => {
-                event.preventDefault();
-                void confirmStatusChange();
-              }}
-              className={cn(
-                "h-10 rounded-lg px-4 text-sm font-semibold",
-                statusTarget?.nextStatus === "blocked"
-                  ? "bg-destructive text-white hover:bg-[#981d16]"
-                  : "bg-primary text-primary-foreground hover:bg-crimson-deep",
-              )}
-            >
-              {pendingStatusId ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : null}
-              {pendingStatusId
-                ? statusTarget?.nextStatus === "blocked"
-                  ? "Blocking…"
-                  : "Unblocking…"
-                : statusTarget?.nextStatus === "blocked"
-                  ? "Block account"
-                  : "Unblock account"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <UserActionDialog
+        action={pendingAction}
+        error={actionError}
+        pending={isMutating}
+        onClose={closeActionDialog}
+        onConfirm={() => void confirmAction()}
+      />
     </div>
   );
+}
+
+function UserActionDialog({
+  action,
+  error,
+  pending,
+  onClose,
+  onConfirm,
+}: {
+  action: UserAction | null;
+  error: string | null;
+  pending: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  const copy = action ? describeAction(action) : null;
+  const Icon = copy?.icon;
+
+  return (
+    <AlertDialog
+      open={action !== null}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <AlertDialogContent className="rounded-2xl p-5 sm:max-w-md">
+        <AlertDialogHeader>
+          <AlertDialogMedia className={cn("rounded-xl", copy?.mediaClass)}>
+            {Icon ? <Icon className="size-5" /> : null}
+          </AlertDialogMedia>
+          <AlertDialogTitle className="font-display text-xl font-medium text-foreground">
+            {copy?.title ?? "Update account"}
+          </AlertDialogTitle>
+          <AlertDialogDescription className="leading-relaxed">
+            {copy?.description}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+
+        {action ? (
+          <div className="flex items-center gap-3 rounded-xl border border-border/80 bg-background/60 p-3">
+            <Avatar className="size-9">
+              {action.user.avatarUrl ? (
+                <AvatarImage
+                  src={action.user.avatarUrl}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                />
+              ) : null}
+              <AvatarFallback className="bg-primary/[0.08] text-xs font-bold text-primary">
+                {getInitials(action.user.name)}
+              </AvatarFallback>
+            </Avatar>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-foreground">
+                {action.user.name}
+              </p>
+              <p className="truncate text-xs text-muted-foreground">
+                {action.user.email} · {ROLE_LABELS[action.user.role]} ·{" "}
+                {STATUS_LABELS[action.user.status]}
+              </p>
+            </div>
+          </div>
+        ) : null}
+
+        {error ? (
+          <Alert
+            variant="destructive"
+            className="rounded-xl border-destructive/25 bg-destructive/5 px-3.5 py-2.5"
+          >
+            <AlertCircle />
+            <AlertDescription className="text-xs text-foreground/75">
+              {error}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        <AlertDialogFooter className="rounded-b-2xl">
+          <AlertDialogCancel
+            disabled={pending}
+            className="h-10 rounded-lg border-border bg-card px-4 text-sm font-semibold text-foreground"
+          >
+            Cancel
+          </AlertDialogCancel>
+          <AlertDialogAction
+            variant={copy?.destructive ? "destructive" : "default"}
+            disabled={pending}
+            onClick={(event) => {
+              event.preventDefault();
+              onConfirm();
+            }}
+            className={cn(
+              "h-10 rounded-lg px-4 text-sm font-semibold",
+              copy?.destructive
+                ? "bg-destructive text-white hover:bg-[#981d16]"
+                : "bg-primary text-primary-foreground hover:bg-crimson-deep",
+            )}
+          >
+            {pending ? <Loader2 className="size-4 animate-spin" /> : null}
+            {pending ? copy?.pendingLabel : copy?.confirmLabel}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+function describeAction(action: UserAction): {
+  title: string;
+  description: string;
+  confirmLabel: string;
+  pendingLabel: string;
+  destructive: boolean;
+  mediaClass: string;
+  icon: typeof Ban;
+} {
+  if (action.kind === "status") {
+    if (action.nextStatus === "blocked") {
+      return {
+        title: `Block ${action.user.name}?`,
+        description:
+          "They will be signed out immediately and won't be able to sign in or use the API until unblocked. Their profile details are kept.",
+        confirmLabel: "Block account",
+        pendingLabel: "Blocking…",
+        destructive: true,
+        mediaClass: "bg-destructive/10 text-destructive",
+        icon: Ban,
+      };
+    }
+    return {
+      title: `Unblock ${action.user.name}?`,
+      description:
+        "They will be able to sign in and use their account again with their existing role.",
+      confirmLabel: "Unblock account",
+      pendingLabel: "Unblocking…",
+      destructive: false,
+      mediaClass: "bg-success-soft text-success",
+      icon: CircleCheck,
+    };
+  }
+
+  if (action.nextRole === "admin") {
+    return {
+      title: `Make ${action.user.name} an administrator?`,
+      description:
+        "Administrators can manage users, review, edit and delete every donation request, and update statuses. They still cannot change their own role or block their own account.",
+      confirmLabel: "Make administrator",
+      pendingLabel: "Updating role…",
+      destructive: false,
+      mediaClass: "bg-primary/[0.08] text-primary",
+      icon: ShieldCheck,
+    };
+  }
+
+  return {
+    title: `Make ${action.user.name} a volunteer?`,
+    description:
+      "Volunteers can review every blood donation request, filter the queue and update donation statuses. They cannot edit or delete requests or manage users.",
+    confirmLabel: "Make volunteer",
+    pendingLabel: "Updating role…",
+    destructive: false,
+    mediaClass: "bg-success-soft text-success",
+    icon: HeartHandshake,
+  };
 }
 
 function UsersTableSkeleton() {
@@ -795,22 +804,21 @@ function UsersTableSkeleton() {
       className="overflow-hidden rounded-2xl border border-border bg-card"
     >
       <div className="flex h-11 items-center gap-6 border-b border-border bg-muted/45 px-5">
+        <Skeleton className="h-2.5 w-12" />
         <Skeleton className="h-2.5 w-20" />
-        <Skeleton className="h-2.5 w-12" />
-        <Skeleton className="hidden h-2.5 w-16 md:block" />
-        <Skeleton className="h-2.5 w-12" />
-        <Skeleton className="ml-auto h-2.5 w-24" />
+        <Skeleton className="h-2.5 w-16" />
+        <Skeleton className="h-2.5 w-14" />
+        <Skeleton className="ml-auto h-2.5 w-12" />
       </div>
       <div className="divide-y divide-border/70">
         {Array.from({ length: 6 }).map((_, index) => (
-          <div key={index} className="flex items-center gap-4 px-5 py-4">
+          <div key={index} className="flex items-center gap-5 px-5 py-4">
             <Skeleton className="size-9 shrink-0 rounded-full" />
-            <div className="min-w-0 flex-1 space-y-2">
-              <Skeleton className="h-3.5 w-36" />
-              <Skeleton className="h-3 w-48" />
-            </div>
-            <Skeleton className="hidden h-8 w-[8.75rem] rounded-lg sm:block" />
-            <Skeleton className="h-6 w-20 rounded-full" />
+            <Skeleton className="h-3.5 w-40" />
+            <Skeleton className="h-3.5 w-28" />
+            <Skeleton className="h-3.5 w-20" />
+            <Skeleton className="h-6 w-16 rounded-full" />
+            <Skeleton className="ml-auto size-8 rounded-lg" />
           </div>
         ))}
       </div>
