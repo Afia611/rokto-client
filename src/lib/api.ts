@@ -287,6 +287,102 @@ export async function apiFetch<T>(
   return payload as T;
 }
 
+interface PublicFetchOptions {
+  method?: "GET" | "POST";
+  body?: unknown;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+}
+
+/**
+ * Unauthenticated fetch helper for public endpoints (for example the Rokto
+ * Guide chat). Never requests a JWT, never sends cookies, and enforces an
+ * optional client-side timeout so a slow response falls back gracefully.
+ */
+export async function publicApiFetch<T>(
+  path: string,
+  options: PublicFetchOptions = {},
+): Promise<T> {
+  const baseUrl = getApiBaseUrl();
+  const hasBody = options.body !== undefined;
+  const controller = new AbortController();
+  let timedOut = false;
+  const handleExternalAbort = () => controller.abort();
+  if (options.signal) {
+    if (options.signal.aborted) controller.abort();
+    else options.signal.addEventListener("abort", handleExternalAbort, { once: true });
+  }
+  const timer =
+    options.timeoutMs !== undefined
+      ? setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, options.timeoutMs)
+      : undefined;
+
+  try {
+    let response: Response;
+    try {
+      response = await fetch(`${baseUrl}${path}`, {
+        method: options.method ?? "GET",
+        headers: {
+          Accept: "application/json",
+          ...(hasBody ? { "Content-Type": "application/json" } : {}),
+        },
+        body: hasBody ? JSON.stringify(options.body) : undefined,
+        signal: controller.signal,
+        cache: "no-store",
+        credentials: "omit",
+      });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") {
+        if (timedOut) {
+          throw new ApiError(
+            "The request took too long. Please try again.",
+            { status: 0, code: "TIMEOUT" },
+          );
+        }
+        throw error;
+      }
+      throw new ApiError(
+        "Unable to reach the server. Check your connection and try again.",
+        { status: 0, code: "NETWORK_ERROR" },
+      );
+    }
+
+    let payload: unknown = null;
+    const text = await response.text();
+    if (text.length > 0) {
+      try {
+        payload = JSON.parse(text);
+      } catch {
+        payload = null;
+      }
+    }
+
+    if (!response.ok) {
+      const parsed = readErrorPayload(payload);
+      throw new ApiError(parsed.message ?? fallbackMessage(response.status), {
+        status: response.status,
+        code: parsed.code,
+        details: parsed.details,
+      });
+    }
+
+    if (payload === null) {
+      throw new ApiError("The server returned an empty response.", {
+        status: response.status,
+        code: "EMPTY_RESPONSE",
+      });
+    }
+
+    return payload as T;
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+    options.signal?.removeEventListener("abort", handleExternalAbort);
+  }
+}
+
 export function getErrorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;
   if (error instanceof Error && error.message) return error.message;

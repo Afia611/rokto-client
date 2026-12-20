@@ -90,6 +90,16 @@ payments/funding are intentionally out of scope for this phase.
   volunteers) behind confirmation dialogs. Self-changes stay disabled and the
   server's last-active-admin safeguard is unchanged. `/dashboard/users`
   permanently redirects here.
+- **Rokto Guide chatbot** — floating, responsive blood donation education
+  widget mounted globally from the root layout (public/auth pages and every
+  dashboard). Bilingual English/Bangla UI, suggested questions, loading state,
+  retry, clear chat, persistent educational/medical disclaimer and a reminder
+  not to share personal medical information. Calls the public `POST /api/chat`
+  via `publicApiFetch` (no JWT, no cookies, client timeout) and renders replies
+  as safe plain text / minimal Markdown without `innerHTML`. When the API is
+  unavailable (no `GEMINI_API_KEY`, quota, timeout, network error) it shows a
+  clearly labeled **Static FAQ mode** with curated WHO-based answers, source
+  links and a "Try AI again" action.
 - **Feedback and accessibility** — Sonner toasts for mutations, no `alert()`,
   inline field errors from Zod, keyboard-accessible menus/dialogs, scrollable
   tables on small screens, crimson/warm off-white/charcoal Rokto tokens.
@@ -153,6 +163,11 @@ npm run start      # serve the production build
 
 No JWT is ever cached, persisted or exposed outside that request.
 
+`publicApiFetch` is the unauthenticated counterpart used only for the public
+Rokto Guide chat: it never requests a token, omits cookies
+(`credentials: "omit"`), enforces an abort-based timeout and normalizes failures
+into the same `ApiError` shape so the widget can fall back to its static FAQ.
+
 | Screen / action                | API call                                                                                 |
 | ------------------------------ | ---------------------------------------------------------------------------------------- |
 | Save profile                   | `PATCH /api/me`                                                                          |
@@ -168,6 +183,7 @@ No JWT is ever cached, persisted or exposed outside that request.
 | Update donation request        | `PATCH /api/donation-requests/:id`                                                       |
 | Delete donation request        | `DELETE /api/donation-requests/:id`                                                      |
 | Mark done / cancel             | `PATCH /api/donation-requests/:id/status` with `{ status: "done" \| "canceled" }`        |
+| Rokto Guide chat (public)      | `POST /api/chat` with `{ messages: [{ role, content }] }` (no auth header)               |
 
 The acceptance endpoint `POST /api/donation-requests/:id/accept` is implemented
 and tested on the API server for the next phase; no donor-facing listing or
@@ -197,6 +213,7 @@ src/
   components/
     auth/                       login form, register form, password input
     brand/                      Rokto mark and lockup
+    chat/rokto-guide.tsx        floating Rokto Guide AI/FAQ chat widget
     blood-group-picker.tsx      accessible 8-group radio picker
     geography-select-fields.tsx verified district + dependent upazila selects
     dashboard/                  shell, sidebar nav, user menu, profile form,
@@ -211,7 +228,8 @@ src/
     mongo.ts                    shared MongoClient (globalThis singleton)
     server-env.ts               lazy, validated server env
     session.ts                  getCurrentUser / requireActiveUser guards
-    api.ts                      fresh-JWT API helper + response types
+    api.ts                      fresh-JWT API helper, publicApiFetch + response types
+    chat.ts                     Rokto Guide limits, suggested questions, WHO sources and static FAQ fallback
     validation.ts               Zod schemas for auth, profile and donation request forms
     blood.ts                    blood groups, roles, statuses, labels
     donation.ts                 donation request statuses and labels

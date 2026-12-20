@@ -4,6 +4,7 @@ import "@fontsource-variable/manrope";
 import "@fontsource-variable/fraunces";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
+import { RoktoGuide } from "@/components/chat/rokto-guide";
 
 export const metadata: Metadata = {
   title: {
@@ -25,6 +26,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en">
       <body className="min-h-dvh bg-background font-sans text-foreground antialiased">
         {children}
+        <RoktoGuide />
         <Toaster position="top-right" closeButton />
       </body>
     </html>
