@@ -1,9 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  poweredByHeader: false,
+  // Authentication reads request cookies on every protected route, so the
+  // dashboard is rendered dynamically instead of being partially prerendered.
+  cacheComponents: false,
   turbopack: {
     rules: {
       "*.css": {
