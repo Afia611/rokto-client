@@ -15,7 +15,7 @@ export default async function ProfilePage() {
       <PageHeader
         eyebrow="Account"
         title="My profile"
-        description="Keep your donor details accurate. Everything here is yours to edit, except the fields the server owns."
+        description="Your profile is read-only by default. Choose Edit profile to update your name, avatar, blood group and Bangladesh district/upazila. Email, role and status stay server-managed."
       />
       <ProfileForm user={user} />
     </div>

@@ -4,7 +4,14 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertCircle, Loader2, Save, ShieldCheck } from "lucide-react";
+import {
+  AlertCircle,
+  Loader2,
+  Pencil,
+  Save,
+  ShieldCheck,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   Alert,
@@ -25,21 +32,97 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { BloodGroupPicker } from "@/components/blood-group-picker";
+import {
+  DistrictSelectField,
+  UpazilaSelectField,
+} from "@/components/geography-select-fields";
 import { StatusPill } from "@/components/dashboard/status-pill";
 import { apiFetch, getErrorMessage, type MeResponse } from "@/lib/api";
-import { ROLE_LABELS, STATUS_LABELS, type BloodGroup } from "@/lib/blood";
+import {
+  ROLE_LABELS,
+  STATUS_LABELS,
+  type BloodGroup,
+} from "@/lib/blood";
 import { getInitials } from "@/lib/format";
+import {
+  isValidDistrict,
+  isValidUpazilaForDistrict,
+} from "@/lib/geography";
 import type { AppUser } from "@/lib/types";
-import { profileFormSchema, type ProfileFormValues } from "@/lib/validation";
+import { cn } from "@/lib/utils";
+import {
+  profileFormSchema,
+  type ProfileFormValues,
+} from "@/lib/validation";
 
 const INPUT_CLASSES =
   "h-11 rounded-lg border-input bg-card px-3.5 text-[0.95rem] shadow-[0_1px_2px_rgba(34,30,29,0.03)] placeholder:text-muted-foreground/65";
 const LABEL_CLASSES = "text-[0.83rem] font-semibold text-foreground";
 const READ_ONLY_CLASSES =
-  "h-11 rounded-lg border-input bg-muted/60 px-3.5 text-[0.9rem] text-muted-foreground disabled:opacity-100";
+  "h-11 rounded-lg border-input bg-muted/60 px-3.5 text-[0.9rem] text-muted-foreground shadow-none disabled:opacity-100";
+
+interface SavedProfile {
+  name: string;
+  email: string;
+  avatarUrl: string;
+  bloodGroup: string;
+  district: string;
+  upazila: string;
+}
+
+function readSavedProfile(
+  user: Pick<
+    AppUser,
+    "name" | "email" | "avatarUrl" | "bloodGroup" | "district" | "upazila"
+  >,
+): SavedProfile {
+  return {
+    name: user.name,
+    email: user.email,
+    avatarUrl: user.avatarUrl ?? "",
+    bloodGroup: user.bloodGroup ?? "",
+    district: user.district ?? "",
+    upazila: user.upazila ?? "",
+  };
+}
+
+function toDisplayValues(profile: SavedProfile): ProfileFormValues {
+  return {
+    name: profile.name,
+    avatarUrl: profile.avatarUrl,
+    bloodGroup: profile.bloodGroup,
+    district: profile.district,
+    upazila: profile.upazila,
+  };
+}
+
+/**
+ * Edit mode only offers values from the verified Bangladesh dataset. Older
+ * free-text profile locations stay visible read-only until replaced.
+ */
+function toEditableValues(profile: SavedProfile): ProfileFormValues {
+  const district = isValidDistrict(profile.district) ? profile.district : "";
+  const upazila =
+    district &&
+    profile.upazila &&
+    isValidUpazilaForDistrict(profile.upazila, district)
+      ? profile.upazila
+      : "";
+  return {
+    name: profile.name,
+    avatarUrl: profile.avatarUrl,
+    bloodGroup: profile.bloodGroup,
+    district,
+    upazila,
+  };
+}
 
 export function ProfileForm({ user }: { user: AppUser }) {
   const router = useRouter();
+  const [savedProfile, setSavedProfile] = useState<SavedProfile>(() =>
+    readSavedProfile(user),
+  );
+  const [isEditing, setIsEditing] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const {
@@ -47,25 +130,40 @@ export function ProfileForm({ user }: { user: AppUser }) {
     control,
     handleSubmit,
     reset,
+    getValues,
+    setValue,
+    clearErrors,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<ProfileFormValues>({
     resolver: zodResolver(profileFormSchema),
-    defaultValues: {
-      name: user.name,
-      avatarUrl: user.avatarUrl ?? "",
-      bloodGroup: user.bloodGroup ?? "",
-      district: user.district ?? "",
-      upazila: user.upazila ?? "",
-    },
+    defaultValues: toDisplayValues(savedProfile),
     mode: "onTouched",
   });
 
   const watchedName = useWatch({ control, name: "name" }) ?? "";
   const watchedAvatarUrl = useWatch({ control, name: "avatarUrl" }) ?? "";
-  const previewName = watchedName.trim() || user.name;
+  const watchedDistrict = useWatch({ control, name: "district" }) ?? "";
+  const previewName = watchedName.trim() || savedProfile.name;
   const previewAvatar = watchedAvatarUrl.trim();
+  const fieldsDisabled = !isEditing || isSubmitting;
+
+  function startEditing() {
+    setSubmitError(null);
+    clearErrors();
+    reset(toEditableValues(savedProfile));
+    setIsEditing(true);
+  }
+
+  function cancelEditing() {
+    if (isSubmitting) return;
+    setSubmitError(null);
+    clearErrors();
+    reset(toDisplayValues(savedProfile));
+    setIsEditing(false);
+  }
 
   const onSubmit = handleSubmit(async (values) => {
+    if (!isEditing) return;
     setSubmitError(null);
     try {
       const { user: updated } = await apiFetch<MeResponse>("/api/me", {
@@ -79,13 +177,10 @@ export function ProfileForm({ user }: { user: AppUser }) {
         },
       });
 
-      reset({
-        name: updated.name,
-        avatarUrl: updated.avatarUrl ?? "",
-        bloodGroup: updated.bloodGroup ?? "",
-        district: updated.district ?? "",
-        upazila: updated.upazila ?? "",
-      });
+      const nextSaved = readSavedProfile(updated);
+      setSavedProfile(nextSaved);
+      reset(toDisplayValues(nextSaved));
+      setIsEditing(false);
       toast.success("Profile updated.", {
         description: "Your changes are now live across the workspace.",
       });
@@ -99,14 +194,33 @@ export function ProfileForm({ user }: { user: AppUser }) {
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]">
       <section className="rounded-2xl border border-border bg-card p-6 sm:p-8">
-        <div className="max-w-xl">
-          <h2 className="font-display text-[1.6rem] leading-snug font-medium text-foreground">
-            Personal and donation details
-          </h2>
-          <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-            Update the details the network uses to recognise and reach you.
-            Changes are checked again by the API before they are saved.
-          </p>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="max-w-xl">
+            <h2 className="font-display text-[1.6rem] leading-snug font-medium text-foreground">
+              Personal and donation details
+            </h2>
+            <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+              Your profile is read-only until you choose to edit it. District
+              and upazila come from the verified Bangladesh address dataset, and
+              the API validates every change again.
+            </p>
+          </div>
+          {!isEditing ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={startEditing}
+              className="h-10 w-fit shrink-0 rounded-lg border-border bg-card px-4 text-sm font-semibold text-foreground hover:bg-accent"
+            >
+              <Pencil className="size-3.5" />
+              Edit profile
+            </Button>
+          ) : (
+            <span className="inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full bg-primary/[0.08] px-3 py-1 text-xs font-semibold text-primary">
+              <Pencil className="size-3" aria-hidden="true" />
+              Editing
+            </span>
+          )}
         </div>
 
         <form onSubmit={onSubmit} noValidate className="mt-8 space-y-6">
@@ -125,6 +239,25 @@ export function ProfileForm({ user }: { user: AppUser }) {
             </Alert>
           ) : null}
 
+          <Field>
+            <FieldLabel htmlFor="profile-email" className={LABEL_CLASSES}>
+              Email address
+            </FieldLabel>
+            <Input
+              id="profile-email"
+              type="email"
+              value={user.email}
+              disabled
+              readOnly
+              aria-describedby="profile-email-help"
+              className={READ_ONLY_CLASSES}
+            />
+            <FieldDescription id="profile-email-help" className="text-xs">
+              Your sign-in email is managed by the server and can never be
+              edited here.
+            </FieldDescription>
+          </Field>
+
           <Field data-invalid={Boolean(errors.name)}>
             <FieldLabel htmlFor="profile-name" className={LABEL_CLASSES}>
               Full name
@@ -132,9 +265,12 @@ export function ProfileForm({ user }: { user: AppUser }) {
             <Input
               id="profile-name"
               autoComplete="name"
+              disabled={fieldsDisabled}
               aria-invalid={Boolean(errors.name)}
               aria-describedby={errors.name ? "profile-name-error" : undefined}
-              className={INPUT_CLASSES}
+              className={cn(
+                !isEditing ? READ_ONLY_CLASSES : INPUT_CLASSES,
+              )}
               {...register("name")}
             />
             <FieldError
@@ -156,13 +292,16 @@ export function ProfileForm({ user }: { user: AppUser }) {
               inputMode="url"
               autoComplete="url"
               placeholder="https://example.com/photo.jpg"
+              disabled={fieldsDisabled}
               aria-invalid={Boolean(errors.avatarUrl)}
               aria-describedby={
                 errors.avatarUrl
                   ? "profile-avatar-url-error"
                   : "profile-avatar-url-help"
               }
-              className={INPUT_CLASSES}
+              className={cn(
+                !isEditing ? READ_ONLY_CLASSES : INPUT_CLASSES,
+              )}
               {...register("avatarUrl")}
             />
             <FieldDescription id="profile-avatar-url-help" className="text-xs">
@@ -191,7 +330,7 @@ export function ProfileForm({ user }: { user: AppUser }) {
                   value={field.value ?? ""}
                   onChange={field.onChange}
                   onBlur={field.onBlur}
-                  disabled={isSubmitting}
+                  disabled={fieldsDisabled}
                   invalid={Boolean(errors.bloodGroup)}
                   labelledBy="profile-blood-group-label"
                   describedBy={
@@ -207,72 +346,92 @@ export function ProfileForm({ user }: { user: AppUser }) {
           </Field>
 
           <div className="grid gap-5 sm:grid-cols-2">
-            <Field data-invalid={Boolean(errors.district)}>
-              <FieldLabel htmlFor="profile-district" className={LABEL_CLASSES}>
-                District
-              </FieldLabel>
-              <Input
-                id="profile-district"
-                autoComplete="address-level1"
-                placeholder="e.g. Dhaka"
-                aria-invalid={Boolean(errors.district)}
-                aria-describedby={
-                  errors.district ? "profile-district-error" : undefined
-                }
-                className={INPUT_CLASSES}
-                {...register("district")}
-              />
-              <FieldError
-                id="profile-district-error"
-                errors={errors.district ? [errors.district] : undefined}
-              />
-            </Field>
+            <Controller
+              control={control}
+              name="district"
+              render={({ field }) => (
+                <DistrictSelectField
+                  id="profile-district"
+                  value={field.value ?? ""}
+                  onChange={(nextDistrict) => {
+                    field.onChange(nextDistrict);
+                    const currentUpazila = getValues("upazila");
+                    if (
+                      currentUpazila &&
+                      !isValidUpazilaForDistrict(
+                        currentUpazila,
+                        nextDistrict,
+                      )
+                    ) {
+                      setValue("upazila", "", {
+                        shouldDirty: true,
+                        shouldValidate: false,
+                      });
+                    }
+                  }}
+                  onBlur={field.onBlur}
+                  disabled={fieldsDisabled}
+                  error={errors.district?.message}
+                />
+              )}
+            />
 
-            <Field data-invalid={Boolean(errors.upazila)}>
-              <FieldLabel htmlFor="profile-upazila" className={LABEL_CLASSES}>
-                Upazila
-              </FieldLabel>
-              <Input
-                id="profile-upazila"
-                autoComplete="address-level2"
-                placeholder="e.g. Dhanmondi"
-                aria-invalid={Boolean(errors.upazila)}
-                aria-describedby={
-                  errors.upazila ? "profile-upazila-error" : undefined
-                }
-                className={INPUT_CLASSES}
-                {...register("upazila")}
-              />
-              <FieldError
-                id="profile-upazila-error"
-                errors={errors.upazila ? [errors.upazila] : undefined}
-              />
-            </Field>
+            <Controller
+              control={control}
+              name="upazila"
+              render={({ field }) => (
+                <UpazilaSelectField
+                  id="profile-upazila"
+                  value={field.value ?? ""}
+                  district={watchedDistrict}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  disabled={fieldsDisabled}
+                  error={errors.upazila?.message}
+                />
+              )}
+            />
           </div>
 
           <div className="flex flex-col gap-3 border-t border-border/80 pt-6 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs leading-relaxed text-muted-foreground">
-              {isDirty
-                ? "You have unsaved changes."
-                : "Your saved profile is up to date."}
+              {!isEditing
+                ? "Your saved profile is read-only. Choose Edit profile to make changes."
+                : isDirty
+                  ? "You have unsaved changes."
+                  : "Change any field, then save to update your profile."}
             </p>
-            <Button
-              type="submit"
-              disabled={isSubmitting}
-              className="h-11 w-full rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-[0_1px_2px_rgba(111,19,34,0.25)] transition-colors hover:bg-crimson-deep sm:w-auto"
-            >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="size-4 animate-spin" />
-                  Saving…
-                </>
-              ) : (
-                <>
-                  <Save className="size-4" />
-                  Save changes
-                </>
-              )}
-            </Button>
+            {isEditing ? (
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={cancelEditing}
+                  disabled={isSubmitting}
+                  className="h-11 w-full rounded-lg border-border bg-card px-5 text-sm font-semibold text-foreground hover:bg-accent sm:w-auto"
+                >
+                  <X className="size-4" />
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="h-11 w-full rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-[0_1px_2px_rgba(111,19,34,0.25)] transition-colors hover:bg-crimson-deep sm:w-auto"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" />
+                      Saving…
+                    </>
+                  ) : (
+                    <>
+                      <Save className="size-4" />
+                      Save changes
+                    </>
+                  )}
+                </Button>
+              </div>
+            ) : null}
           </div>
         </form>
       </section>
@@ -328,22 +487,6 @@ export function ProfileForm({ user }: { user: AppUser }) {
           </p>
 
           <div className="mt-5 space-y-4">
-            <Field>
-              <FieldLabel
-                htmlFor="profile-email"
-                className="text-[0.78rem] font-semibold text-muted-foreground"
-              >
-                Email address
-              </FieldLabel>
-              <Input
-                id="profile-email"
-                type="email"
-                value={user.email}
-                disabled
-                readOnly
-                className={READ_ONLY_CLASSES}
-              />
-            </Field>
             <Field>
               <FieldLabel
                 htmlFor="profile-role"
