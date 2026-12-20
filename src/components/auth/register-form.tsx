@@ -32,6 +32,7 @@ const LABEL_CLASSES = "text-[0.83rem] font-semibold text-foreground";
 
 export function RegisterForm() {
   const router = useRouter();
+  const [directoryConsent, setDirectoryConsent] = useState(false);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -84,6 +85,7 @@ export function RegisterForm() {
         bloodGroup: values.bloodGroup,
         district: values.district,
         upazila: values.upazila,
+        directoryConsent,
       });
 
       if (error) {
@@ -313,6 +315,10 @@ export function RegisterForm() {
           </Field>
         </div>
 
+        <label className="flex gap-2 items-start text-sm">
+          <input type="checkbox" className="mt-1 accent-primary" checked={directoryConsent} onChange={event => setDirectoryConsent(event.target.checked)} />
+          <span>Show my name, photo, blood group, location and availability in the public donor directory. You can change this in your profile.</span>
+        </label>
         <Button
           type="submit"
           disabled={isSubmitting}

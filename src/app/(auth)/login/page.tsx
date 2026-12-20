@@ -10,22 +10,24 @@ export const metadata: Metadata = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ reason?: string | string[] }>;
+  searchParams: Promise<{ reason?: string | string[]; next?: string | string[] }>;
 }) {
   const user = await getCurrentUser();
+  const params = await searchParams;
+  const next = typeof params.next === "string" && /^\/donation-requests\/[0-9a-fA-F]{24}$/.test(params.next) ? params.next : "/dashboard";
 
   // Active sessions skip the login screen. Blocked sessions stay here so the
   // visitor can see why access stopped and end the stale session.
   if (user?.status === "active") {
-    redirect("/dashboard");
+    redirect(next);
   }
 
-  const params = await searchParams;
   const reason = Array.isArray(params.reason) ? params.reason[0] : params.reason;
   const blockedSession = user?.status === "blocked";
 
   return (
     <LoginForm
+      next={next}
       blockedSession={blockedSession}
       showBlockedNotice={blockedSession || reason === "blocked"}
     />

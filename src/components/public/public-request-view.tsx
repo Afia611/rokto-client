@@ -217,10 +217,10 @@ export function PublicRequestView({ id }: { id: string }) {
           asChild
           className="h-11 w-full rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-[0_1px_2px_rgba(111,19,34,0.25)] hover:bg-crimson-deep sm:w-auto"
         >
-          <Link href="/">
-            <Droplet className="size-4" />
-            Open Rokto
-            <ArrowRight className="size-4" />
+          <Link href={`/donation-requests/${encodeURIComponent(request.id)}`}>
+          <Droplet className="size-4" />
+          View full request
+          <ArrowRight className="size-4" />
           </Link>
         </Button>
         <Button

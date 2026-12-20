@@ -274,6 +274,7 @@ export function DonationRequestForm({
                 className={INPUT_CLASSES}
                 {...register("recipientName")}
               />
+              <FieldDescription className="text-xs">The recipient name appears in the public pending-request list. Use a name shared with permission.</FieldDescription>
               <FieldError
                 id="request-recipient-name-error"
                 errors={
@@ -506,7 +507,7 @@ export function DonationRequestForm({
               id="request-message"
               rows={5}
               maxLength={500}
-              placeholder="Share why the blood is needed and any helpful context for the donor."
+              placeholder="Describe the request without including private medical records or unnecessary personal information."
               disabled={isSubmitting}
               aria-invalid={Boolean(errors.requestMessage)}
               aria-describedby={

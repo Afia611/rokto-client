@@ -93,6 +93,12 @@ export function UserMenu({ user }: { user: AppUser }) {
           </Link>
         </DropdownMenuItem>
 
+        <DropdownMenuItem asChild className="gap-2.5 px-2 py-2 text-[0.83rem]">
+          <Link href="/dashboard">Dashboard</Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild className="gap-2.5 px-2 py-2 text-[0.83rem]">
+          <Link href="/">Visit website</Link>
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
 
         <DropdownMenuItem

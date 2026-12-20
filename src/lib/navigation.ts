@@ -1,5 +1,7 @@
 import {
   ClipboardList,
+  Mail,
+  House,
   Droplets,
   FilePlus2,
   HeartHandshake,
@@ -52,6 +54,7 @@ export const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
   admin: [
     { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
     { label: "All Users", href: "/dashboard/all-users", icon: UsersRound },
+    { label: "Contact inbox", href: "/dashboard/contact-inbox", icon: Mail },
     {
       label: "All Blood Donation Requests",
       href: "/dashboard/all-blood-donation-request",
@@ -62,5 +65,5 @@ export const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
 };
 
 export function getNavForRole(role: UserRole): NavItem[] {
-  return NAV_BY_ROLE[role];
+  return [...NAV_BY_ROLE[role], { label: "Visit website", href: "/", icon: House }];
 }

@@ -179,6 +179,9 @@ export function DonationRequestDetails({
               Share request
             </Button>
           ) : null}
+          {request.status === "pending" && viewerRole === "donor" && !isOwner ? (
+            <Button asChild><Link href={"/donation-requests/"+encodeURIComponent(request.id)}>Donate</Link></Button>
+          ) : null}
           {canEdit ? (
             <Button
               asChild

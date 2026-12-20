@@ -32,9 +32,11 @@ const LABEL_CLASSES = "text-[0.83rem] font-semibold text-foreground";
 export function LoginForm({
   showBlockedNotice,
   blockedSession,
+  next = "/dashboard",
 }: {
   showBlockedNotice: boolean;
   blockedSession: boolean;
+  next?: string;
 }) {
   const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
@@ -63,7 +65,7 @@ export function LoginForm({
         return;
       }
 
-      router.replace("/dashboard");
+      router.replace(next);
       router.refresh();
     } catch {
       setFormError(

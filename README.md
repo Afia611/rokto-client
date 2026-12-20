@@ -344,3 +344,6 @@ read from the database. Further role changes can be made from
 
 ### Registration photo uploads
 Set `IMGBB_API_KEY` in the client server environment (.env.local locally; Vercel environment variables when deployed). Registration uploads optional JPEG, PNG or WebP photos up to 2 MB through the same-origin Next.js route. Never commit the real key. Photos are hosted by ImgBB. Registration uses the same district/upazila dataset as the dashboard and validates the pair on sign-up.
+
+### Public pages
+The homepage, /search and /donation-requests are public. Full donation details require an active account; only donors can accept. Donor search requires explicit consent and omits email. Set ROKTO_CONTACT_PHONE in .env.local and in the deployed client environment to display a real contact number. Messages are delivered to the administrator inbox at /dashboard/contact-inbox.
