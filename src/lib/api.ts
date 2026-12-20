@@ -1,6 +1,7 @@
 "use client";
 
 import type { AccountStatus, BloodGroup, UserRole } from "./blood";
+import type { DonationRequestStatus } from "./donation";
 
 export interface ApiUser {
   id: string;
@@ -31,6 +32,53 @@ export interface MeResponse {
 export interface UsersListResponse {
   users: ApiUser[];
   pagination: Pagination;
+}
+
+export interface DonationRequestRecord {
+  id: string;
+  requesterId: string;
+  requesterName: string;
+  requesterEmail: string;
+  recipientName: string;
+  recipientDistrict: string;
+  recipientUpazila: string;
+  hospitalName: string;
+  fullAddress: string;
+  bloodGroup: BloodGroup;
+  donationDate: string;
+  donationTime: string;
+  requestMessage: string;
+  status: DonationRequestStatus;
+  donorId: string | null;
+  donorName: string | null;
+  donorEmail: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface DonationRequestResponse {
+  request: DonationRequestRecord;
+}
+
+export interface DonationRequestsListResponse {
+  requests: DonationRequestRecord[];
+  pagination: Pagination;
+}
+
+export interface DeleteDonationRequestResponse {
+  deleted: boolean;
+  id: string;
+}
+
+export interface DashboardStats {
+  totalDonors: number;
+  totalFunding: number;
+  currency: string;
+  totalRequests: number;
+}
+
+export interface DashboardStatsResponse {
+  stats: DashboardStats;
 }
 
 export interface ApiErrorDetail {
