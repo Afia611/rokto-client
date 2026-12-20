@@ -11,6 +11,8 @@ export interface ApiUser {
   bloodGroup: BloodGroup | null;
   district: string | null;
   upazila: string | null;
+  availableForDonation: boolean;
+  directoryConsent: boolean;
   role: UserRole;
   status: AccountStatus;
   emailVerified: boolean;
@@ -63,6 +65,47 @@ export interface DonationRequestResponse {
 export interface DonationRequestsListResponse {
   requests: DonationRequestRecord[];
   pagination: Pagination;
+}
+
+export interface DonationMatchingResponse {
+  requests: DonationRequestRecord[];
+}
+
+/**
+ * Read-only projection of an accepted commitment (API allowlist). Never
+ * contains requester contact details, request messages or donor fields.
+ */
+export interface DonationCommitmentRecord {
+  id: string;
+  bloodGroup: BloodGroup;
+  recipientName: string;
+  recipientDistrict: string;
+  recipientUpazila: string;
+  hospitalName: string;
+  fullAddress: string;
+  donationDate: string;
+  donationTime: string;
+  status: DonationRequestStatus;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface DonationCommitmentsListResponse {
+  commitments: DonationCommitmentRecord[];
+  pagination: Pagination;
+}
+
+/** Privacy-minimal projection returned by the public share endpoint. */
+export interface PublicDonationShareRecord {
+  id: string;
+  bloodGroup: BloodGroup;
+  recipientDistrict: string;
+  recipientUpazila: string;
+  donationDate: string;
+}
+
+export interface PublicDonationShareResponse {
+  request: PublicDonationShareRecord;
 }
 
 export interface DeleteDonationRequestResponse {
@@ -285,6 +328,84 @@ export async function apiFetch<T>(
   }
 
   return payload as T;
+}
+
+export interface ApiDownload {
+  blob: Blob;
+  filename: string;
+}
+
+function readDownloadFilename(
+  header: string | null,
+  fallback: string,
+): string {
+  if (!header) return fallback;
+  const quoted = /filename="([^"]+)"/i.exec(header)?.[1];
+  const plain = /filename=([^;]+)/i.exec(header)?.[1]?.trim();
+  const candidate = (quoted ?? plain ?? "").replace(/[\\/:*?"<>|]/g, "");
+  return candidate.length > 0 ? candidate : fallback;
+}
+
+/**
+ * Authenticated binary download helper (used for `.ics` calendar files).
+ * Uses the same short-lived JWT pattern as `apiFetch`, never sends cookies,
+ * and still surfaces server error envelopes as `ApiError`.
+ */
+export async function apiDownload(
+  path: string,
+  fallbackFilename: string,
+): Promise<ApiDownload> {
+  const token = await getFreshJwt();
+  if (!token) {
+    throw new ApiError("Your session has expired. Please sign in again.", {
+      status: 401,
+      code: "UNAUTHENTICATED",
+    });
+  }
+
+  const baseUrl = getApiBaseUrl();
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}${path}`, {
+      method: "GET",
+      headers: {
+        Accept: "text/calendar, application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      cache: "no-store",
+      credentials: "omit",
+    });
+  } catch {
+    throw new ApiError(
+      "Unable to reach the server. Check your connection and try again.",
+      { status: 0, code: "NETWORK_ERROR" },
+    );
+  }
+
+  if (!response.ok) {
+    let payload: unknown = null;
+    try {
+      const text = await response.text();
+      payload = text.length > 0 ? JSON.parse(text) : null;
+    } catch {
+      payload = null;
+    }
+    const parsed = readErrorPayload(payload);
+    throw new ApiError(parsed.message ?? fallbackMessage(response.status), {
+      status: response.status,
+      code: parsed.code,
+      details: parsed.details,
+    });
+  }
+
+  const blob = await response.blob();
+  return {
+    blob,
+    filename: readDownloadFilename(
+      response.headers.get("content-disposition"),
+      fallbackFilename,
+    ),
+  };
 }
 
 interface PublicFetchOptions {

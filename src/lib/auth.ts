@@ -59,6 +59,20 @@ function createAuth() {
         district: { type: "string", required: false, input: true },
         upazila: { type: "string", required: false, input: true },
         avatarUrl: { type: "string", required: false, input: true },
+        // Opt-in donor flags. Conservative false defaults; availability never
+        // implies medical eligibility and directory consent is separate.
+        availableForDonation: {
+          type: "boolean",
+          required: false,
+          defaultValue: false,
+          input: true,
+        },
+        directoryConsent: {
+          type: "boolean",
+          required: false,
+          defaultValue: false,
+          input: true,
+        },
         // Server-owned fields: rejected by Better Auth if a client tries to
         // send them during sign-up or profile update.
         role: {

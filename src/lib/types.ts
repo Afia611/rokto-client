@@ -12,6 +12,10 @@ export interface AppUser {
   bloodGroup: BloodGroup | null;
   district: string | null;
   upazila: string | null;
+  /** Donor self-reported availability. Never implies medical eligibility. */
+  availableForDonation: boolean;
+  /** Explicit opt-in for the available-donor directory filter. */
+  directoryConsent: boolean;
   role: UserRole;
   status: AccountStatus;
   emailVerified: boolean;

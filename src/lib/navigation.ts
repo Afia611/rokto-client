@@ -2,6 +2,7 @@ import {
   ClipboardList,
   Droplets,
   FilePlus2,
+  HeartHandshake,
   LayoutDashboard,
   UserRound,
   UsersRound,
@@ -26,6 +27,11 @@ export const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
       label: "My Donation Requests",
       href: "/dashboard/my-donation-requests",
       icon: ClipboardList,
+    },
+    {
+      label: "My Donations",
+      href: "/dashboard/my-donations",
+      icon: HeartHandshake,
     },
     {
       label: "Create Donation Request",

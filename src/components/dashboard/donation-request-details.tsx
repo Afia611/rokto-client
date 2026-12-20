@@ -8,13 +8,16 @@ import {
   CalendarDays,
   Clock,
   Droplet,
+  Loader2,
   Mail,
   MapPin,
   Pencil,
+  Share2,
   Trash2,
   UserRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useRequestShare } from "@/hooks/use-request-share";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ForbiddenState } from "@/components/dashboard/forbidden-state";
 import { DeleteDonationRequestDialog } from "@/components/dashboard/delete-donation-request-dialog";
@@ -66,6 +69,7 @@ export function DonationRequestDetails({
   const [result, setResult] = useState<LoadedResult | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const { share, sharingId } = useRequestShare();
   const requestKey = `${id}|${reloadToken}`;
 
   const backHref =
@@ -111,7 +115,7 @@ export function DonationRequestDetails({
       return (
         <ForbiddenState
           title="You can't view this request"
-          description="Only the donor who created this request, administrators and volunteers can view it. The API checks access with your current role on every request."
+          description="Only the donor who created this request, the assigned donor, matching donors for pending requests, administrators and volunteers can view it. The API checks access with your current role on every request."
         />
       );
     }
@@ -159,6 +163,22 @@ export function DonationRequestDetails({
           </Link>
         </Button>
         <div className="flex flex-wrap items-center gap-2">
+          {request.status === "pending" ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void share(request)}
+              disabled={sharingId === request.id}
+              className="h-10 rounded-lg border-border bg-card px-4 text-sm font-semibold text-foreground hover:bg-accent"
+            >
+              {sharingId === request.id ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Share2 className="size-4" />
+              )}
+              Share request
+            </Button>
+          ) : null}
           {canEdit ? (
             <Button
               asChild
@@ -305,8 +325,9 @@ export function DonationRequestDetails({
               </div>
             </dl>
             <p className="mt-5 rounded-xl bg-muted/60 px-3.5 py-3 text-xs leading-relaxed text-muted-foreground">
-              Contact details are visible only to this requester, administrators
-              and volunteers.
+              Contact details are shown only to people with access to this
+              request: the requester, the assigned donor, matching donors for
+              pending requests, administrators and volunteers.
             </p>
           </section>
 

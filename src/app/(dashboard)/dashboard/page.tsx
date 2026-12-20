@@ -4,6 +4,7 @@ import { FilePlus2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DashboardStats } from "@/components/dashboard/dashboard-stats";
 import { DonorRecentRequests } from "@/components/dashboard/donor-recent-requests";
+import { MatchingRequests } from "@/components/dashboard/matching-requests";
 import { getFirstName } from "@/lib/format";
 import { requireActiveUser } from "@/lib/session";
 
@@ -27,8 +28,8 @@ export default async function DashboardPage() {
               Welcome back, {firstName}.
             </h1>
             <p className="mt-2.5 text-[0.95rem] leading-relaxed text-muted-foreground">
-              Track the blood donation requests you have created, and start a
-              new request whenever someone needs support.
+              Browse pending requests matching your blood group, track the
+              requests you created, and review the donations you have accepted.
             </p>
           </div>
           <Button
@@ -41,6 +42,12 @@ export default async function DashboardPage() {
             </Link>
           </Button>
         </header>
+
+        <MatchingRequests
+          role={user.role}
+          currentUserId={user.id}
+          bloodGroup={user.bloodGroup}
+        />
 
         <DonorRecentRequests role={user.role} currentUserId={user.id} />
       </div>

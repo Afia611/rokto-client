@@ -33,6 +33,9 @@ export function toAppUser(record: Record<string, unknown>): AppUser {
     bloodGroup: normalizeBloodGroup(record.bloodGroup),
     district: readText(record.district),
     upazila: readText(record.upazila),
+    // Conservative defaults: only an explicit `true` opts in to either flag.
+    availableForDonation: record.availableForDonation === true,
+    directoryConsent: record.directoryConsent === true,
     role: normalizeRole(record.role),
     status: normalizeStatus(record.status),
     emailVerified: record.emailVerified === true,

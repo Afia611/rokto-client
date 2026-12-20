@@ -5,11 +5,15 @@ Better Auth (email/password, cookie sessions, JWT plugin) and provides the
 role-aware workspace for donors, volunteers and administrators.
 
 Phase 1 delivered authentication, the protected dashboard shell, profile
-editing and admin user management. Phase 2 adds the donation request workflow:
+editing and admin user management. Phase 2 added the donation request workflow:
 role-specific dashboards, donor request creation and tracking, owner/admin
 editing and deletion, volunteer status updates, the admin/volunteer request
-queue and the improved All Users directory. Public discovery, a homepage and
-payments/funding are intentionally out of scope for this phase.
+queue and the improved All Users directory. Phase 3 adds donor-focused
+enhancements on top of that workflow: matching pending requests on the donor
+dashboard, a read-only My Donations commitments list with `.ics` calendar
+downloads, donor availability and directory consent settings, and
+privacy-minimal public request sharing. A homepage, public donor discovery and
+payments/funding remain out of scope.
 
 ## Stack
 
@@ -36,13 +40,19 @@ payments/funding are intentionally out of scope for this phase.
   also render a forbidden state and the API re-checks access on every call.
 - **Role-aware shell** — persistent desktop sidebar and mobile sheet drawer with
   role-specific navigation and a profile dropdown with sign-out.
-  - Donor: Dashboard, My Donation Requests, Create Donation Request, Profile.
+  - Donor: Dashboard, My Donation Requests, My Donations, Create Donation
+    Request, Profile.
   - Volunteer: Dashboard, All Blood Donation Requests, Profile.
   - Admin: Dashboard, All Users, All Blood Donation Requests, Profile.
 - **Role-specific dashboards** (`/dashboard`)
-  - Donor: personalized welcome plus the three newest own requests in the shared
-    request table (with "View My All Requests"). The recent section is hidden
-    when the donor has no requests.
+  - Donor: personalized welcome, a matching pending requests section
+    (`GET /api/donation-requests/matching`, max 3, same blood group only, own
+    requests excluded, same upazila/district prioritized) reusing the shared
+    request table with View and Share actions, plus the three newest own
+    requests in the shared request table (with "View My All Requests"). The
+    recent section is hidden when the donor has no requests; donors without a
+    blood group see a prompt to add one. Matching uses the recorded blood group
+    only and never claims medical compatibility or eligibility.
   - Admin / volunteer: personalized welcome and three live cards from
     `GET /api/dashboard/stats` — Total Donors (users with role `donor`), Total
     Funding (`0 BDT`; funding is not collected in this phase) and Total Blood
@@ -50,8 +60,12 @@ payments/funding are intentionally out of scope for this phase.
 - **My profile** (`/dashboard/profile`) — read-only by default with an Edit
   profile button above the form. Editing enables name, avatar URL (with live
   avatar preview), all 8 blood groups and dependent verified district/upazila
-  selectors; email, role and status stay read-only. Save calls `PATCH /api/me`,
-  refreshes server data and returns to read-only; Cancel discards changes.
+  selectors; email, role and status stay read-only. For donors, two separate
+  opt-in toggles control **Available for donation** (`availableForDonation`)
+  and **List me in the available donor directory** (`directoryConsent`); both
+  default to `false` and are self-reported preferences, never a confirmation of
+  medical eligibility. Save calls `PATCH /api/me`, refreshes server data and
+  returns to read-only; Cancel discards changes.
 - **Create donation request** (`/dashboard/create-donation-request`, donors) —
   React Hook Form + Zod form with read-only requester name/email from the
   account, recipient name, dependent district/upazila selectors, hospital name,
@@ -64,17 +78,38 @@ payments/funding are intentionally out of scope for this phase.
   server-side pagination, status filter (All / Pending / In progress / Done /
   Canceled), skeleton, empty and error states. Changing the filter resets to
   page 1.
+- **My Donations** (`/dashboard/my-donations`, donors) — read-only list of
+  requests the donor accepted (`GET /api/donation-requests/mine/commitments`),
+  newest first, with server-side status filter and pagination. Columns show
+  recipient, hospital (with address), location, date, time, blood group and
+  status, plus **Add to Calendar** for active commitments, which downloads a
+  `.ics` file from `GET /api/donation-requests/mine/commitments/:id/calendar`
+  (`Asia/Dhaka` time, hospital location only — no patient or requester
+  details). The API projection excludes requester contact info, messages and
+  donor fields, and no edit/delete/status controls are offered. Non-donors get
+  a forbidden state; 401/403/empty/error states are handled.
 - **Shared donation request table** — columns: Recipient name, Recipient
   location (district + upazila), Donation date, Donation time, Blood group,
   Status, Donor information (name and email only while `inprogress`) and
-  Actions. Actions are role-aware: View for everyone authorized; Edit/Delete for
-  the owner or an administrator; Done and Cancel only while a request is
-  `inprogress`. Deletion uses a confirmation dialog; lists refresh after every
-  mutation.
-- **Request details** (`/dashboard/donation-request/[id]`) — owner,
-  administrator or volunteer. Shows recipient, schedule, hospital, address,
-  message, requester contact, donor contact (only while `inprogress`) and
-  status controls, with delete confirmation and 403/404/error states.
+  Actions. Actions are role-aware: View for everyone authorized; Share for
+  pending requests; Edit/Delete for the owner or an administrator; Done and
+  Cancel only while a request is `inprogress`. Accepting a request never grants
+  the accepting donor owner actions. Deletion uses a confirmation dialog; lists
+  refresh after every mutation.
+- **Request sharing** — pending requests expose a Share action (table rows and
+  request details). It uses the native Web Share API when available and falls
+  back to copying to the clipboard. The payload contains only blood group,
+  district/upazila, donation date and the public URL (`/requests/[id]`) — never
+  recipient names, emails, hospital details or request messages.
+  `/requests/[id]` is a public, unauthenticated page that renders only the
+  privacy-minimal projection from `GET /api/public/donation-requests/:id`
+  (blood group, district/upazila and date) and shows a not-found state for
+  non-pending or missing requests.
+- **Request details** (`/dashboard/donation-request/[id]`) — owner, assigned
+  donor, matching donor for pending requests, administrator or volunteer. Shows
+  recipient, schedule, hospital, address, message, requester contact, donor
+  contact (only while `inprogress`), Share (pending only) and status controls,
+  with delete confirmation and 403/404/error states.
 - **Edit donation request** (`/dashboard/edit-donation-request/[id]`) — reuses
   the create form pre-filled from the API, keeps requester identity read-only
   and never exposes status/donor fields. Owner and administrator only;
@@ -84,8 +119,12 @@ payments/funding are intentionally out of scope for this phase.
   Administrators additionally get Edit/Delete; volunteers get view and valid
   status updates only. Loading, empty and error states are shared.
 - **All Users** (`/dashboard/all-users`, admin only) — searchable, paginated
-  directory with Avatar, Email, Name, Role, Status and Actions columns and an
-  Active/Blocked filter. The three-dot row menu offers Block (active accounts),
+  directory with Avatar, Email, Name, Role, Status, Donor availability (self-
+  reported availability and directory listing for donors) and Actions columns,
+  an Active/Blocked filter and an **Available donors only** filter
+  (`available=true`, which the API narrows to active donors who are both
+  available and have explicitly consented to directory listing). The
+  three-dot row menu offers Block (active accounts),
   Unblock (blocked accounts), Make Volunteer (donors) and Make Admin (donors or
   volunteers) behind confirmation dialogs. Self-changes stay disabled and the
   server's last-active-admin safeguard is unchanged. `/dashboard/users`
@@ -163,31 +202,39 @@ npm run start      # serve the production build
 
 No JWT is ever cached, persisted or exposed outside that request.
 
-`publicApiFetch` is the unauthenticated counterpart used only for the public
-Rokto Guide chat: it never requests a token, omits cookies
-(`credentials: "omit"`), enforces an abort-based timeout and normalizes failures
-into the same `ApiError` shape so the widget can fall back to its static FAQ.
+`publicApiFetch` is the unauthenticated counterpart used for the public Rokto
+Guide chat and the public shared request view (`/requests/[id]`): it never
+requests a token, omits cookies (`credentials: "omit"`), enforces an
+abort-based timeout and normalizes failures into the same `ApiError` shape.
+`apiDownload` uses the same fresh-JWT pattern as `apiFetch` for binary
+downloads such as `.ics` calendar files and still surfaces JSON error envelopes.
 
 | Screen / action                | API call                                                                                 |
 | ------------------------------ | ---------------------------------------------------------------------------------------- |
 | Save profile                   | `PATCH /api/me`                                                                          |
-| Users list                     | `GET /api/users?search=&role=&status=&page=&limit=`                                      |
+| Users list                     | `GET /api/users?search=&role=&status=&available=&page=&limit=`                           |
 | Change role                    | `PATCH /api/users/:id/role` with `{ role }`                                              |
 | Block/unblock                  | `PATCH /api/users/:id/status` with `{ status }`                                          |
 | Dashboard stats                | `GET /api/dashboard/stats`                                                               |
 | Donor recent requests          | `GET /api/donation-requests/mine?page=1&limit=3`                                         |
+| Matching requests (donor)      | `GET /api/donation-requests/matching`                                                    |
 | My donation requests           | `GET /api/donation-requests/mine?page=&limit=&status=`                                   |
+| My donation commitments        | `GET /api/donation-requests/mine/commitments?page=&limit=&status=`                       |
+| Commitment calendar (.ics)     | `GET /api/donation-requests/mine/commitments/:id/calendar`                               |
 | All donation requests (review) | `GET /api/donation-requests/all?page=&limit=&status=`                                    |
 | Create donation request        | `POST /api/donation-requests`                                                            |
 | Request details / edit source  | `GET /api/donation-requests/:id`                                                         |
 | Update donation request        | `PATCH /api/donation-requests/:id`                                                       |
 | Delete donation request        | `DELETE /api/donation-requests/:id`                                                      |
 | Mark done / cancel             | `PATCH /api/donation-requests/:id/status` with `{ status: "done" \| "canceled" }`        |
+| Public shared request (no auth) | `GET /api/public/donation-requests/:id`                                                  |
 | Rokto Guide chat (public)      | `POST /api/chat` with `{ messages: [{ role, content }] }` (no auth header)               |
 
 The acceptance endpoint `POST /api/donation-requests/:id/accept` is implemented
-and tested on the API server for the next phase; no donor-facing listing or
-accept button is built in this phase.
+and tested on the API server. A donor accepted through that endpoint sees the
+request under `/dashboard/my-donations` and in `/dashboard/donation-request/[id]`
+as the assigned donor, but never receives requester-only edit, delete or status
+controls. A dedicated accept button in the client is not built in this phase.
 
 ## Project structure
 
@@ -196,8 +243,9 @@ src/
   app/
     (auth)/                     login + register pages (split-screen layout)
     (dashboard)/dashboard/
-      page.tsx                  role-specific dashboard (donor recent requests / admin-volunteer stats)
+      page.tsx                  role-specific dashboard (donor matching + recent requests / admin-volunteer stats)
       my-donation-requests/     donor request list (paginated + status filter)
+      my-donations/             donor commitments list + .ics calendar downloads
       create-donation-request/  donor create form
       edit-donation-request/[id]/  owner/admin edit form (volunteers blocked)
       donation-request/[id]/    request details for authorized viewers
@@ -206,6 +254,7 @@ src/
       users/                    legacy path → permanent redirect to /dashboard/all-users
       profile/                  read-only profile with Edit/Save/Cancel
     api/auth/[...all]/          Better Auth route handler
+    requests/[id]/              public, unauthenticated shared request summary
     layout.tsx                  fonts, metadata, toaster
     page.tsx                    root redirect based on session
     error.tsx                   route error boundary
@@ -214,14 +263,16 @@ src/
     auth/                       login form, register form, password input
     brand/                      Rokto mark and lockup
     chat/rokto-guide.tsx        floating Rokto Guide AI/FAQ chat widget
+    public/                     public shared request view
     blood-group-picker.tsx      accessible 8-group radio picker
     geography-select-fields.tsx verified district + dependent upazila selects
     dashboard/                  shell, sidebar nav, user menu, profile form,
                                 users manager, shared donation request table/browser,
-                                request form, details, delete dialog, status controls,
+                                matching requests, commitments browser, request
+                                form, details, delete dialog, status controls,
                                 role dashboards and states
     ui/                         shadcn/ui primitives (incl. textarea, alert-dialog, select)
-  hooks/                        sign-out, debounced value
+  hooks/                        sign-out, debounced value, request share
   lib/
     auth.ts                     Better Auth server config
     auth-client.ts              Better Auth browser client
@@ -230,6 +281,7 @@ src/
     session.ts                  getCurrentUser / requireActiveUser guards
     api.ts                      fresh-JWT API helper, publicApiFetch + response types
     chat.ts                     Rokto Guide limits, suggested questions, WHO sources and static FAQ fallback
+    share.ts                    privacy-minimal share payload + Web Share/clipboard helper
     validation.ts               Zod schemas for auth, profile and donation request forms
     blood.ts                    blood groups, roles, statuses, labels
     donation.ts                 donation request statuses and labels
@@ -256,6 +308,15 @@ src/
   rows, and only records donor details through its atomic acceptance endpoint.
 - Donor information is displayed only while a request is `inprogress`; the API
   already returns it as `null` for pending, done and canceled requests.
+- `availableForDonation` and `directoryConsent` are separate opt-in booleans
+  declared in Better Auth `additionalFields` with `defaultValue: false` and
+  conservative `=== true` normalization. Availability is self-reported and
+  never implies medical eligibility; only active donors with both flags true
+  appear under the admin `available=true` directory filter.
+- Sharing and the public `/requests/[id]` page only expose blood group,
+  district/upazila, donation date and the request id. Commitments are read-only
+  and calendar files contain only the appointment schedule and hospital
+  location, never patient or contact details.
 
 ## Promoting the first administrator
 

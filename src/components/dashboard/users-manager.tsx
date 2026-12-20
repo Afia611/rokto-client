@@ -89,6 +89,7 @@ const SELECT_TRIGGER_CLASSES =
   "h-10 w-full rounded-lg border-input bg-background/60 text-sm sm:w-[10.5rem]";
 
 type StatusFilter = AccountStatus | "all";
+type AvailabilityFilter = "all" | "available";
 
 type UserAction =
   | { kind: "status"; user: ApiUser; nextStatus: AccountStatus }
@@ -101,6 +102,8 @@ type LoadedResult =
 export function UsersManager({ currentUserId }: { currentUserId: string }) {
   const [searchInput, setSearchInput] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [availabilityFilter, setAvailabilityFilter] =
+    useState<AvailabilityFilter>("all");
   const [page, setPage] = useState(1);
   const [reloadToken, setReloadToken] = useState(0);
   const debouncedSearch = useDebouncedValue(searchInput, 350);
@@ -111,7 +114,7 @@ export function UsersManager({ currentUserId }: { currentUserId: string }) {
   const [isMutating, setIsMutating] = useState(false);
 
   const normalizedSearch = debouncedSearch.trim();
-  const requestKey = `${normalizedSearch.toLowerCase()}|${statusFilter}|${page}|${reloadToken}`;
+  const requestKey = `${normalizedSearch.toLowerCase()}|${statusFilter}|${availabilityFilter}|${page}|${reloadToken}`;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -121,6 +124,9 @@ export function UsersManager({ currentUserId }: { currentUserId: string }) {
     });
     if (normalizedSearch) params.set("search", normalizedSearch);
     if (statusFilter !== "all") params.set("status", statusFilter);
+    // Server narrows to active donors who are available AND have explicitly
+    // consented to be listed. Self-reported, never a medical eligibility claim.
+    if (availabilityFilter === "available") params.set("available", "true");
 
     apiFetch<UsersListResponse>(`/api/users?${params.toString()}`, {
       signal: controller.signal,
@@ -140,7 +146,7 @@ export function UsersManager({ currentUserId }: { currentUserId: string }) {
       });
 
     return () => controller.abort();
-  }, [normalizedSearch, page, requestKey, statusFilter]);
+  }, [availabilityFilter, normalizedSearch, page, requestKey, statusFilter]);
 
   const isFetching = result?.key !== requestKey;
   const current = result?.key === requestKey ? result : null;
@@ -149,11 +155,14 @@ export function UsersManager({ currentUserId }: { currentUserId: string }) {
   const isInitialLoading = isFetching && !data;
 
   const hasFilters =
-    searchInput.trim().length > 0 || statusFilter !== "all";
+    searchInput.trim().length > 0 ||
+    statusFilter !== "all" ||
+    availabilityFilter !== "all";
 
   function clearFilters() {
     setSearchInput("");
     setStatusFilter("all");
+    setAvailabilityFilter("all");
     setPage(1);
   }
 
@@ -312,6 +321,25 @@ export function UsersManager({ currentUserId }: { currentUserId: string }) {
               <SelectItem value="blocked">{STATUS_LABELS.blocked}</SelectItem>
             </SelectContent>
           </Select>
+
+          <Select
+            value={availabilityFilter}
+            onValueChange={(value) => {
+              setAvailabilityFilter(value as AvailabilityFilter);
+              setPage(1);
+            }}
+          >
+            <SelectTrigger
+              aria-label="Filter by donor availability"
+              className="h-10 w-full rounded-lg border-input bg-background/60 text-sm sm:w-[12.5rem]"
+            >
+              <SelectValue placeholder="All accounts" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All accounts</SelectItem>
+              <SelectItem value="available">Available donors only</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
 
         <div className="flex items-center justify-end gap-2">
@@ -379,7 +407,7 @@ export function UsersManager({ currentUserId }: { currentUserId: string }) {
           </h2>
           <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
             {hasFilters
-              ? "Try a different name, email or status. Resetting the filters shows every account."
+              ? "Try a different name, email, status or availability filter. Resetting the filters shows every account."
               : "When people register for Rokto they will appear here for review."}
           </p>
           {hasFilters ? (
@@ -403,7 +431,7 @@ export function UsersManager({ currentUserId }: { currentUserId: string }) {
             )}
             aria-busy={isFetching}
           >
-            <Table className="min-w-[860px]">
+            <Table className="min-w-[1020px]">
               <TableHeader>
                 <TableRow className="border-border bg-muted/45 hover:bg-muted/45">
                   <TableHead className={`${HEAD_CLASSES} w-16 pl-5`}>
@@ -413,6 +441,9 @@ export function UsersManager({ currentUserId }: { currentUserId: string }) {
                   <TableHead className={HEAD_CLASSES}>Name</TableHead>
                   <TableHead className={HEAD_CLASSES}>Role</TableHead>
                   <TableHead className={HEAD_CLASSES}>Status</TableHead>
+                  <TableHead className={HEAD_CLASSES}>
+                    Donor availability
+                  </TableHead>
                   <TableHead className={`${HEAD_CLASSES} pr-5 text-right`}>
                     Actions
                   </TableHead>
@@ -474,6 +505,34 @@ export function UsersManager({ currentUserId }: { currentUserId: string }) {
 
                       <TableCell className="py-3.5">
                         <StatusPill status={member.status} />
+                      </TableCell>
+
+                      <TableCell className="py-3.5">
+                        {member.role === "donor" ? (
+                          <div>
+                            <span
+                              className={cn(
+                                "text-xs font-semibold",
+                                member.availableForDonation
+                                  ? "text-success"
+                                  : "text-muted-foreground",
+                              )}
+                            >
+                              {member.availableForDonation
+                                ? "Available"
+                                : "Unavailable"}
+                            </span>
+                            <p className="mt-0.5 text-[0.68rem] text-muted-foreground">
+                              {member.directoryConsent
+                                ? "Listed in directory"
+                                : "Not listed"}
+                            </p>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">
+                            —
+                          </span>
+                        )}
                       </TableCell>
 
                       <TableCell className="py-3.5 pr-5 text-right">
@@ -808,6 +867,7 @@ function UsersTableSkeleton() {
         <Skeleton className="h-2.5 w-20" />
         <Skeleton className="h-2.5 w-16" />
         <Skeleton className="h-2.5 w-14" />
+        <Skeleton className="h-2.5 w-24" />
         <Skeleton className="ml-auto h-2.5 w-12" />
       </div>
       <div className="divide-y divide-border/70">
@@ -818,6 +878,7 @@ function UsersTableSkeleton() {
             <Skeleton className="h-3.5 w-28" />
             <Skeleton className="h-3.5 w-20" />
             <Skeleton className="h-6 w-16 rounded-full" />
+            <Skeleton className="h-3.5 w-24" />
             <Skeleton className="ml-auto size-8 rounded-lg" />
           </div>
         ))}

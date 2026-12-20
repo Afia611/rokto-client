@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Eye, Pencil, Trash2 } from "lucide-react";
+import { Eye, Loader2, Pencil, Share2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useRequestShare } from "@/hooks/use-request-share";
 import {
   Table,
   TableBody,
@@ -51,6 +52,7 @@ export function DonationRequestTable({
 }) {
   const [deleteTarget, setDeleteTarget] =
     useState<DonationRequestRecord | null>(null);
+  const { share, sharingId } = useRequestShare();
 
   return (
     <>
@@ -164,6 +166,25 @@ export function DonationRequestTable({
                         <Eye className="size-4" />
                       </Link>
                     </Button>
+
+                    {request.status === "pending" ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        onClick={() => void share(request)}
+                        disabled={sharingId === request.id}
+                        aria-label={`Share public link for request for ${request.recipientName}`}
+                        title="Share public request link"
+                        className={ICON_ACTION_CLASSES}
+                      >
+                        {sharingId === request.id ? (
+                          <Loader2 className="size-4 animate-spin" />
+                        ) : (
+                          <Share2 className="size-4" />
+                        )}
+                      </Button>
+                    ) : null}
 
                     {canEdit ? (
                       <Button

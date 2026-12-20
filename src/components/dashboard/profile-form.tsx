@@ -6,10 +6,12 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   AlertCircle,
+  HeartHandshake,
   Loader2,
   Pencil,
   Save,
   ShieldCheck,
+  UsersRound,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -68,12 +70,21 @@ interface SavedProfile {
   bloodGroup: string;
   district: string;
   upazila: string;
+  availableForDonation: boolean;
+  directoryConsent: boolean;
 }
 
 function readSavedProfile(
   user: Pick<
     AppUser,
-    "name" | "email" | "avatarUrl" | "bloodGroup" | "district" | "upazila"
+    | "name"
+    | "email"
+    | "avatarUrl"
+    | "bloodGroup"
+    | "district"
+    | "upazila"
+    | "availableForDonation"
+    | "directoryConsent"
   >,
 ): SavedProfile {
   return {
@@ -83,6 +94,9 @@ function readSavedProfile(
     bloodGroup: user.bloodGroup ?? "",
     district: user.district ?? "",
     upazila: user.upazila ?? "",
+    // Conservative defaults: only an explicit `true` opts in.
+    availableForDonation: user.availableForDonation === true,
+    directoryConsent: user.directoryConsent === true,
   };
 }
 
@@ -93,6 +107,8 @@ function toDisplayValues(profile: SavedProfile): ProfileFormValues {
     bloodGroup: profile.bloodGroup,
     district: profile.district,
     upazila: profile.upazila,
+    availableForDonation: profile.availableForDonation,
+    directoryConsent: profile.directoryConsent,
   };
 }
 
@@ -114,11 +130,14 @@ function toEditableValues(profile: SavedProfile): ProfileFormValues {
     bloodGroup: profile.bloodGroup,
     district,
     upazila,
+    availableForDonation: profile.availableForDonation,
+    directoryConsent: profile.directoryConsent,
   };
 }
 
 export function ProfileForm({ user }: { user: AppUser }) {
   const router = useRouter();
+  const isDonor = user.role === "donor";
   const [savedProfile, setSavedProfile] = useState<SavedProfile>(() =>
     readSavedProfile(user),
   );
@@ -174,6 +193,8 @@ export function ProfileForm({ user }: { user: AppUser }) {
           bloodGroup: values.bloodGroup as BloodGroup,
           district: values.district,
           upazila: values.upazila,
+          availableForDonation: values.availableForDonation === true,
+          directoryConsent: values.directoryConsent === true,
         },
       });
 
@@ -393,6 +414,62 @@ export function ProfileForm({ user }: { user: AppUser }) {
             />
           </div>
 
+          {isDonor ? (
+            <section
+              aria-labelledby="profile-availability-heading"
+              className="space-y-3 rounded-xl border border-border/80 bg-muted/35 p-4 sm:p-5"
+            >
+              <div>
+                <h3
+                  id="profile-availability-heading"
+                  className="font-display text-[1.1rem] leading-snug font-medium text-foreground"
+                >
+                  Donation availability
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                  These are self-reported preferences, not a medical assessment.
+                  Marking yourself available does not mean you are medically
+                  eligible to donate &mdash; the hospital always performs its
+                  own screening. Directory listing is a separate opt-in.
+                </p>
+              </div>
+
+              <Controller
+                control={control}
+                name="availableForDonation"
+                render={({ field }) => (
+                  <ToggleRow
+                    id="profile-available"
+                    icon={HeartHandshake}
+                    label="Available for donation"
+                    stateLabel={field.value ? "Available" : "Unavailable"}
+                    description="Let others know you are currently open to donation requests. Switch this off whenever you are unable to donate."
+                    checked={field.value === true}
+                    disabled={fieldsDisabled}
+                    onChange={(next) => field.onChange(next)}
+                  />
+                )}
+              />
+
+              <Controller
+                control={control}
+                name="directoryConsent"
+                render={({ field }) => (
+                  <ToggleRow
+                    id="profile-directory-consent"
+                    icon={UsersRound}
+                    label="List me in the available donor directory"
+                    stateLabel={field.value ? "Listed" : "Not listed"}
+                    description="Allow administrators to find you when filtering the donor directory for available donors. You stay listed only while both this consent and your availability are on."
+                    checked={field.value === true}
+                    disabled={fieldsDisabled}
+                    onChange={(next) => field.onChange(next)}
+                  />
+                )}
+              />
+            </section>
+          ) : null}
+
           <div className="flex flex-col gap-3 border-t border-border/80 pt-6 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs leading-relaxed text-muted-foreground">
               {!isEditing
@@ -470,6 +547,39 @@ export function ProfileForm({ user }: { user: AppUser }) {
             </span>
             <StatusPill status={user.status} />
           </div>
+
+          {isDonor ? (
+            <dl className="mt-3 space-y-2 rounded-xl bg-muted/60 px-3.5 py-3 text-xs">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="font-semibold text-muted-foreground">
+                  Availability
+                </dt>
+                <dd
+                  className={cn(
+                    "font-semibold",
+                    savedProfile.availableForDonation
+                      ? "text-success"
+                      : "text-muted-foreground",
+                  )}
+                >
+                  {savedProfile.availableForDonation
+                    ? "Available"
+                    : "Unavailable"}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="font-semibold text-muted-foreground">
+                  Directory listing
+                </dt>
+                <dd className="font-semibold text-foreground">
+                  {savedProfile.directoryConsent ? "Listed" : "Not listed"}
+                </dd>
+              </div>
+              <p className="border-t border-border/70 pt-2 text-[0.68rem] leading-relaxed text-muted-foreground">
+                Self-reported &mdash; not a confirmation of medical eligibility.
+              </p>
+            </dl>
+          ) : null}
         </section>
 
         <section className="rounded-2xl border border-border bg-card p-6">
@@ -520,6 +630,82 @@ export function ProfileForm({ user }: { user: AppUser }) {
           </div>
         </section>
       </aside>
+    </div>
+  );
+}
+
+function ToggleRow({
+  id,
+  icon: Icon,
+  label,
+  stateLabel,
+  description,
+  checked,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  icon: typeof HeartHandshake;
+  label: string;
+  stateLabel: string;
+  description: string;
+  checked: boolean;
+  disabled: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-4 rounded-xl bg-card px-3.5 py-3 ring-1 ring-border/70">
+      <div className="min-w-0">
+        <p
+          id={`${id}-label`}
+          className="flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground"
+        >
+          <Icon
+            aria-hidden="true"
+            className="size-4 shrink-0 text-primary"
+            strokeWidth={1.9}
+          />
+          <span>{label}</span>
+          <span
+            className={cn(
+              "rounded-full px-2 py-0.5 text-[0.65rem] font-bold tracking-[0.08em] uppercase",
+              checked
+                ? "bg-success-soft text-success"
+                : "bg-muted text-muted-foreground",
+            )}
+          >
+            {stateLabel}
+          </span>
+        </p>
+        <p
+          id={`${id}-help`}
+          className="mt-1.5 text-xs leading-relaxed text-muted-foreground"
+        >
+          {description}
+        </p>
+      </div>
+      <button
+        id={id}
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-labelledby={`${id}-label`}
+        aria-describedby={`${id}-help`}
+        disabled={disabled}
+        onClick={() => onChange(!checked)}
+        className={cn(
+          "mt-0.5 inline-flex h-7 w-[3.25rem] shrink-0 items-center rounded-full border p-0.5 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-65",
+          checked ? "border-primary bg-primary" : "border-border bg-muted",
+        )}
+      >
+        <span
+          aria-hidden="true"
+          className={cn(
+            "block size-5 rounded-full bg-card shadow-sm transition-transform",
+            checked ? "translate-x-[1.3rem]" : "translate-x-0",
+          )}
+        />
+      </button>
     </div>
   );
 }

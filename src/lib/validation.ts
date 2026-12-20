@@ -99,6 +99,8 @@ export const profileFormSchema = z
       .trim()
       .refine(isValidDistrict, "Select a valid Bangladesh district."),
     upazila: z.string().trim().min(1, "Select an upazila."),
+    availableForDonation: z.boolean(),
+    directoryConsent: z.boolean(),
   })
   .superRefine((values, context) => {
     if (
