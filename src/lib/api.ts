@@ -1,0 +1,250 @@
+"use client";
+
+import type { AccountStatus, BloodGroup, UserRole } from "./blood";
+
+export interface ApiUser {
+  id: string;
+  name: string;
+  email: string;
+  avatarUrl: string | null;
+  bloodGroup: BloodGroup | null;
+  district: string | null;
+  upazila: string | null;
+  role: UserRole;
+  status: AccountStatus;
+  emailVerified: boolean;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface Pagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface MeResponse {
+  user: ApiUser;
+}
+
+export interface UsersListResponse {
+  users: ApiUser[];
+  pagination: Pagination;
+}
+
+export interface ApiErrorDetail {
+  field: string;
+  message: string;
+}
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code?: string;
+  readonly details?: ApiErrorDetail[];
+
+  constructor(
+    message: string,
+    options: { status: number; code?: string; details?: ApiErrorDetail[] },
+  ) {
+    super(message);
+    this.name = "ApiError";
+    this.status = options.status;
+    this.code = options.code;
+    this.details = options.details;
+    Object.setPrototypeOf(this, ApiError.prototype);
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function readErrorPayload(payload: unknown): {
+  message?: string;
+  code?: string;
+  details?: ApiErrorDetail[];
+} {
+  if (!isRecord(payload)) return {};
+  const nested = isRecord(payload.error) ? payload.error : payload;
+  const message =
+    typeof nested.message === "string" ? nested.message : undefined;
+  const code = typeof nested.code === "string" ? nested.code : undefined;
+  const details = Array.isArray(nested.details)
+    ? nested.details
+        .filter(isRecord)
+        .map((item) => ({
+          field: typeof item.field === "string" ? item.field : "",
+          message: typeof item.message === "string" ? item.message : "",
+        }))
+        .filter((item) => item.message.length > 0)
+    : undefined;
+  return { message, code, details };
+}
+
+function fallbackMessage(status: number): string {
+  switch (status) {
+    case 400:
+      return "Some of the submitted details are invalid.";
+    case 401:
+      return "Your session has expired. Please sign in again.";
+    case 403:
+      return "You do not have permission to perform this action.";
+    case 404:
+      return "The requested record could not be found.";
+    case 409:
+      return "That change conflicts with the current state of the account.";
+    default:
+      return "Something went wrong while talking to the server. Please try again.";
+  }
+}
+
+function getApiBaseUrl(): string {
+  const raw = process.env.NEXT_PUBLIC_API_URL?.trim();
+  if (!raw) {
+    throw new ApiError(
+      "The API URL is not configured. Set NEXT_PUBLIC_API_URL and rebuild the app.",
+      { status: 0, code: "CONFIG_ERROR" },
+    );
+  }
+  return raw.replace(/\/+$/, "");
+}
+
+/**
+ * Requests a brand-new short-lived JWT from Better Auth. The JWT endpoint is
+ * same-origin, authenticated by the httpOnly session cookie, and never cached
+ * in browser storage.
+ */
+async function getFreshJwt(): Promise<string | null> {
+  let response: Response;
+  try {
+    response = await fetch("/api/auth/token", {
+      method: "GET",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    });
+  } catch {
+    throw new ApiError(
+      "Unable to reach the authentication service. Check your connection and try again.",
+      { status: 0, code: "NETWORK_ERROR" },
+    );
+  }
+
+  if (response.status === 401 || response.status === 403) {
+    return null;
+  }
+
+  if (!response.ok) {
+    throw new ApiError(
+      "Could not establish a secure session with the API. Please try again.",
+      { status: response.status, code: "TOKEN_REQUEST_FAILED" },
+    );
+  }
+
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new ApiError("The authentication service returned an invalid response.", {
+      status: response.status,
+      code: "TOKEN_RESPONSE_INVALID",
+    });
+  }
+
+  if (!isRecord(payload) || typeof payload.token !== "string" || !payload.token) {
+    return null;
+  }
+  return payload.token;
+}
+
+interface ApiFetchOptions extends Omit<RequestInit, "body" | "headers"> {
+  /** Plain JSON body; serialized automatically. */
+  body?: unknown;
+  headers?: HeadersInit;
+}
+
+/**
+ * Authenticated fetch helper for blood-donation-server.
+ * - obtains a fresh Better Auth JWT for every call
+ * - sends it as `Authorization: Bearer <token>`
+ * - normalizes errors into ApiError
+ */
+export async function apiFetch<T>(
+  path: string,
+  options: ApiFetchOptions = {},
+): Promise<T> {
+  const token = await getFreshJwt();
+  if (!token) {
+    throw new ApiError("Your session has expired. Please sign in again.", {
+      status: 401,
+      code: "UNAUTHENTICATED",
+    });
+  }
+
+  const baseUrl = getApiBaseUrl();
+  const { body, headers, ...init } = options;
+  const hasBody = body !== undefined;
+
+  const requestHeaders = new Headers(headers);
+  requestHeaders.set("Accept", "application/json");
+  requestHeaders.set("Authorization", `Bearer ${token}`);
+  if (hasBody) requestHeaders.set("Content-Type", "application/json");
+
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}${path}`, {
+      ...init,
+      headers: requestHeaders,
+      body: hasBody ? JSON.stringify(body) : undefined,
+      cache: "no-store",
+      credentials: "omit",
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw error;
+    }
+    throw new ApiError(
+      "Unable to reach the server. Check your connection and try again.",
+      { status: 0, code: "NETWORK_ERROR" },
+    );
+  }
+
+  let payload: unknown = null;
+  const text = await response.text();
+  if (text.length > 0) {
+    try {
+      payload = JSON.parse(text);
+    } catch {
+      payload = null;
+    }
+  }
+
+  if (!response.ok) {
+    const parsed = readErrorPayload(payload);
+    throw new ApiError(parsed.message ?? fallbackMessage(response.status), {
+      status: response.status,
+      code: parsed.code,
+      details: parsed.details,
+    });
+  }
+
+  if (payload === null) {
+    throw new ApiError("The server returned an empty response.", {
+      status: response.status,
+      code: "EMPTY_RESPONSE",
+    });
+  }
+
+  return payload as T;
+}
+
+export function getErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) return error.message;
+  if (error instanceof Error && error.message) return error.message;
+  return "Something went wrong. Please try again.";
+}
+
+export function isAbortError(error: unknown): boolean {
+  return error instanceof DOMException && error.name === "AbortError";
+}
