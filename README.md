@@ -4,9 +4,12 @@ The Next.js App Router frontend for **Rokto**, a blood donation network. It host
 Better Auth (email/password, cookie sessions, JWT plugin) and provides the
 role-aware workspace for donors, volunteers and administrators.
 
-Part of Phase 1: authentication, protected dashboard, profile management and
-admin user management. Blood donation requests and content management are
-intentionally out of scope for now.
+Phase 1 delivered authentication, the protected dashboard shell, profile
+editing and admin user management. Phase 2 adds the donation request workflow:
+role-specific dashboards, donor request creation and tracking, owner/admin
+editing and deletion, volunteer status updates, the admin/volunteer request
+queue and the improved All Users directory. Public discovery, a homepage and
+payments/funding are intentionally out of scope for this phase.
 
 ## Stack
 
@@ -15,29 +18,84 @@ intentionally out of scope for now.
 - Better Auth 1.7 with the MongoDB adapter and JWT plugin
 - MongoDB Node driver (shared database with the API server)
 - React Hook Form + Zod for form validation
+- `@bangladeshi/bangladesh-address` for the verified 64-district / 496-upazila
+  dataset shared with the API's request validation
 - Fraunces + Manrope variable fonts bundled locally via Fontsource
 
 ## Features
 
 - **Registration** — name, email, optional avatar URL, blood group (8 groups),
   district, upazila, password + confirmation. New accounts are always created as
-  `role: "donor"` and `status: "active"`.
+  `role: "donor"` and `status: "active"`, and login/register screens cross-link.
 - **Login / logout** — email and password through Better Auth. Sessions live in
   an httpOnly, same-site cookie; no tokens or passwords are written to
   `localStorage` or `sessionStorage`.
-- **Protected routes** — `/dashboard`, `/dashboard/profile` and
-  `/dashboard/users` are guarded on the server. Unauthenticated visitors are
-  redirected to `/login`; blocked accounts are sent back to `/login?reason=blocked`.
-- **Role-aware shell** — sidebar + mobile sheet navigation changes with the
-  role, with a profile dropdown and sign-out control.
-- **Overview** — profile snapshot, account status, and role-specific guidance
-  (volunteer notes, donor tips, admin shortcut to user management).
-- **My profile** — edit name, avatar URL, blood group, district and upazila via
-  `PATCH /api/me`; email, role and status are read-only.
-- **Admin user management** — search, filter by role/status, paginate, change
-  roles and block/unblock accounts. Self role changes and self-blocking are
-  disabled in the UI and rejected by the server. Includes loading skeletons,
-  empty, error and forbidden states.
+- **Protected routes** — every `/dashboard` route is guarded on the server by
+  the `(dashboard)` layout. Unauthenticated visitors are redirected to `/login`;
+  blocked accounts are sent to `/login?reason=blocked`. Role-restricted pages
+  also render a forbidden state and the API re-checks access on every call.
+- **Role-aware shell** — persistent desktop sidebar and mobile sheet drawer with
+  role-specific navigation and a profile dropdown with sign-out.
+  - Donor: Dashboard, My Donation Requests, Create Donation Request, Profile.
+  - Volunteer: Dashboard, All Blood Donation Requests, Profile.
+  - Admin: Dashboard, All Users, All Blood Donation Requests, Profile.
+- **Role-specific dashboards** (`/dashboard`)
+  - Donor: personalized welcome plus the three newest own requests in the shared
+    request table (with "View My All Requests"). The recent section is hidden
+    when the donor has no requests.
+  - Admin / volunteer: personalized welcome and three live cards from
+    `GET /api/dashboard/stats` — Total Donors (users with role `donor`), Total
+    Funding (`0 BDT`; funding is not collected in this phase) and Total Blood
+    Donation Requests.
+- **My profile** (`/dashboard/profile`) — read-only by default with an Edit
+  profile button above the form. Editing enables name, avatar URL (with live
+  avatar preview), all 8 blood groups and dependent verified district/upazila
+  selectors; email, role and status stay read-only. Save calls `PATCH /api/me`,
+  refreshes server data and returns to read-only; Cancel discards changes.
+- **Create donation request** (`/dashboard/create-donation-request`, donors) —
+  React Hook Form + Zod form with read-only requester name/email from the
+  account, recipient name, dependent district/upazila selectors, hospital name,
+  full address, required blood group, local donation date (`YYYY-MM-DD`) and
+  24-hour time (`HH:mm`), and a request message textarea. No status selector:
+  new requests always start as `pending`. "Request submit" redirects to My
+  Donation Requests after success.
+- **My Donation Requests** (`/dashboard/my-donation-requests`, donors) — every
+  request the donor created, newest first, using the shared table with
+  server-side pagination, status filter (All / Pending / In progress / Done /
+  Canceled), skeleton, empty and error states. Changing the filter resets to
+  page 1.
+- **Shared donation request table** — columns: Recipient name, Recipient
+  location (district + upazila), Donation date, Donation time, Blood group,
+  Status, Donor information (name and email only while `inprogress`) and
+  Actions. Actions are role-aware: View for everyone authorized; Edit/Delete for
+  the owner or an administrator; Done and Cancel only while a request is
+  `inprogress`. Deletion uses a confirmation dialog; lists refresh after every
+  mutation.
+- **Request details** (`/dashboard/donation-request/[id]`) — owner,
+  administrator or volunteer. Shows recipient, schedule, hospital, address,
+  message, requester contact, donor contact (only while `inprogress`) and
+  status controls, with delete confirmation and 403/404/error states.
+- **Edit donation request** (`/dashboard/edit-donation-request/[id]`) — reuses
+  the create form pre-filled from the API, keeps requester identity read-only
+  and never exposes status/donor fields. Owner and administrator only;
+  volunteers are blocked server-side and other donors receive an API 403 state.
+- **All Blood Donation Requests** (`/dashboard/all-blood-donation-request`,
+  admin + volunteer) — the same shared browser and table across every request.
+  Administrators additionally get Edit/Delete; volunteers get view and valid
+  status updates only. Loading, empty and error states are shared.
+- **All Users** (`/dashboard/all-users`, admin only) — searchable, paginated
+  directory with Avatar, Email, Name, Role, Status and Actions columns and an
+  Active/Blocked filter. The three-dot row menu offers Block (active accounts),
+  Unblock (blocked accounts), Make Volunteer (donors) and Make Admin (donors or
+  volunteers) behind confirmation dialogs. Self-changes stay disabled and the
+  server's last-active-admin safeguard is unchanged. `/dashboard/users`
+  permanently redirects here.
+- **Feedback and accessibility** — Sonner toasts for mutations, no `alert()`,
+  inline field errors from Zod, keyboard-accessible menus/dialogs, scrollable
+  tables on small screens, crimson/warm off-white/charcoal Rokto tokens.
+- **Geographic validation** — profile edits and donation request forms/API use
+  the verified `@bangladeshi/bangladesh-address` district/upazila pairs. Legacy
+  free-text profile locations remain visible read-only until replaced.
 
 ## Getting started
 
@@ -95,41 +153,71 @@ npm run start      # serve the production build
 
 No JWT is ever cached, persisted or exposed outside that request.
 
-| Screen         | API call                                                                 |
-| -------------- | ------------------------------------------------------------------------ |
-| Save profile   | `PATCH /api/me`                                                          |
-| Users list     | `GET /api/users?search=&role=&status=&page=&limit=`                      |
-| Change role    | `PATCH /api/users/:id/role` with `{ role }`                              |
-| Block/unblock  | `PATCH /api/users/:id/status` with `{ status }`                          |
+| Screen / action                | API call                                                                                 |
+| ------------------------------ | ---------------------------------------------------------------------------------------- |
+| Save profile                   | `PATCH /api/me`                                                                          |
+| Users list                     | `GET /api/users?search=&role=&status=&page=&limit=`                                      |
+| Change role                    | `PATCH /api/users/:id/role` with `{ role }`                                              |
+| Block/unblock                  | `PATCH /api/users/:id/status` with `{ status }`                                          |
+| Dashboard stats                | `GET /api/dashboard/stats`                                                               |
+| Donor recent requests          | `GET /api/donation-requests/mine?page=1&limit=3`                                         |
+| My donation requests           | `GET /api/donation-requests/mine?page=&limit=&status=`                                   |
+| All donation requests (review) | `GET /api/donation-requests/all?page=&limit=&status=`                                    |
+| Create donation request        | `POST /api/donation-requests`                                                            |
+| Request details / edit source  | `GET /api/donation-requests/:id`                                                         |
+| Update donation request        | `PATCH /api/donation-requests/:id`                                                       |
+| Delete donation request        | `DELETE /api/donation-requests/:id`                                                      |
+| Mark done / cancel             | `PATCH /api/donation-requests/:id/status` with `{ status: "done" \| "canceled" }`        |
+
+The acceptance endpoint `POST /api/donation-requests/:id/accept` is implemented
+and tested on the API server for the next phase; no donor-facing listing or
+accept button is built in this phase.
 
 ## Project structure
 
 ```
 src/
   app/
-    (auth)/             login + register pages (split-screen layout)
-    (dashboard)/        protected dashboard, profile, users pages
-    api/auth/[...all]/  Better Auth route handler
-    layout.tsx          fonts, metadata, toaster
-    page.tsx            root redirect based on session
-    error.tsx           route error boundary
-    not-found.tsx       404 page
+    (auth)/                     login + register pages (split-screen layout)
+    (dashboard)/dashboard/
+      page.tsx                  role-specific dashboard (donor recent requests / admin-volunteer stats)
+      my-donation-requests/     donor request list (paginated + status filter)
+      create-donation-request/  donor create form
+      edit-donation-request/[id]/  owner/admin edit form (volunteers blocked)
+      donation-request/[id]/    request details for authorized viewers
+      all-blood-donation-request/  admin/volunteer review queue
+      all-users/                admin user directory
+      users/                    legacy path → permanent redirect to /dashboard/all-users
+      profile/                  read-only profile with Edit/Save/Cancel
+    api/auth/[...all]/          Better Auth route handler
+    layout.tsx                  fonts, metadata, toaster
+    page.tsx                    root redirect based on session
+    error.tsx                   route error boundary
+    not-found.tsx               404 page
   components/
-    auth/               login form, register form, password input
-    brand/              Rokto mark and lockup
-    dashboard/          shell, sidebar nav, user menu, profile form, users manager
-    ui/                 shadcn/ui primitives
-  hooks/                sign-out, debounced value
+    auth/                       login form, register form, password input
+    brand/                      Rokto mark and lockup
+    blood-group-picker.tsx      accessible 8-group radio picker
+    geography-select-fields.tsx verified district + dependent upazila selects
+    dashboard/                  shell, sidebar nav, user menu, profile form,
+                                users manager, shared donation request table/browser,
+                                request form, details, delete dialog, status controls,
+                                role dashboards and states
+    ui/                         shadcn/ui primitives (incl. textarea, alert-dialog, select)
+  hooks/                        sign-out, debounced value
   lib/
-    auth.ts             Better Auth server config
-    auth-client.ts      Better Auth browser client
-    mongo.ts            shared MongoClient (globalThis singleton)
-    server-env.ts       lazy, validated server env
-    session.ts          getCurrentUser / requireActiveUser guards
-    api.ts              fresh-JWT API helper
-    validation.ts       Zod schemas for all forms
-    blood.ts            blood groups, roles, statuses, labels
-    navigation.ts       role-specific navigation
+    auth.ts                     Better Auth server config
+    auth-client.ts              Better Auth browser client
+    mongo.ts                    shared MongoClient (globalThis singleton)
+    server-env.ts               lazy, validated server env
+    session.ts                  getCurrentUser / requireActiveUser guards
+    api.ts                      fresh-JWT API helper + response types
+    validation.ts               Zod schemas for auth, profile and donation request forms
+    blood.ts                    blood groups, roles, statuses, labels
+    donation.ts                 donation request statuses and labels
+    geography.ts                verified district/upazila data and validators
+    format.ts                   date/time formatters (incl. timezone-safe local date/time)
+    navigation.ts               role-specific navigation
 ```
 
 ## Security model
@@ -144,6 +232,12 @@ src/
 - The Express API re-verifies every JWT against this app's JWKS and reloads the
   user from the shared database on each request; the client-side guards are for
   experience, not the security boundary.
+- Donation request forms never send requester identity, status, donor fields or
+  timestamps. The API derives requester identity from the verified account,
+  initializes `pending` server-side, checks ownership/role against fresh database
+  rows, and only records donor details through its atomic acceptance endpoint.
+- Donor information is displayed only while a request is `inprogress`; the API
+  already returns it as `null` for pending, done and canceled requests.
 
 ## Promoting the first administrator
 
@@ -156,7 +250,7 @@ npm run promote-admin -- you@example.com
 
 Then sign out and back in (or refresh the dashboard) so the updated role is
 read from the database. Further role changes can be made from
-`/dashboard/users`.
+`/dashboard/all-users` (`/dashboard/users` redirects there).
 
 ## Deployment (Vercel)
 
