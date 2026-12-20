@@ -5,6 +5,8 @@ import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { jwt } from "better-auth/plugins";
 import { ObjectId, type Filter } from "mongodb";
+import { isBloodGroup } from "./blood";
+import { isValidDistrict, isValidUpazilaForDistrict } from "./geography";
 import { getMongoDb } from "./mongo";
 import { getServerEnv } from "./server-env";
 
@@ -94,9 +96,20 @@ function createAuth() {
       user: {
         create: {
           // Force least-privilege defaults regardless of adapter defaults.
-          before: async (user) => ({
-            data: { ...user, role: "donor", status: "active" },
-          }),
+          before: async (user) => {
+            const data = user as unknown as Record<string, unknown>;
+            if (
+              typeof data.bloodGroup !== "string" ||
+              !isBloodGroup(data.bloodGroup) ||
+              typeof data.district !== "string" ||
+              !isValidDistrict(data.district) ||
+              typeof data.upazila !== "string" ||
+              !isValidUpazilaForDistrict(data.upazila, data.district)
+            ) {
+              throw new APIError("BAD_REQUEST", { message: "Choose a valid blood group, district and upazila." });
+            }
+            return { data: { ...user, role: "donor", status: "active" } };
+          },
         },
       },
       session: {

@@ -30,13 +30,6 @@ export const emailSchema = z
   .pipe(z.email("Enter a valid email address."))
   .transform((value) => value.toLowerCase());
 
-const localitySchema = (label: string) =>
-  z
-    .string()
-    .trim()
-    .min(2, `${label} must be at least 2 characters.`)
-    .max(64, `${label} must be 64 characters or fewer.`);
-
 const optionalHttpUrlSchema = z.union([
   z.literal(""),
   z
@@ -70,10 +63,14 @@ export const registerSchema = z
     email: emailSchema,
     avatarUrl: optionalHttpUrlSchema,
     bloodGroup: z.enum(BLOOD_GROUPS, { error: "Select your blood group." }),
-    district: localitySchema("District"),
-    upazila: localitySchema("Upazila"),
+    district: z.string().trim().refine(isValidDistrict, "Select a valid Bangladesh district."),
+    upazila: z.string().trim().min(1, "Select an upazila."),
     password: passwordSchema,
     confirmPassword: z.string().min(1, "Confirm your password."),
+  })
+  .refine((values) => isValidUpazilaForDistrict(values.upazila, values.district), {
+    path: ["upazila"],
+    message: "Select an upazila in the chosen district.",
   })
   .refine((values) => values.password === values.confirmPassword, {
     path: ["confirmPassword"],

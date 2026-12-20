@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircle, ArrowRight, Loader2 } from "lucide-react";
 import {
@@ -19,6 +19,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { DistrictSelectField, UpazilaSelectField } from "@/components/geography-select-fields";
 import { BloodGroupPicker } from "@/components/blood-group-picker";
 import { authClient } from "@/lib/auth-client";
 import { describeAuthError } from "@/lib/auth-errors";
@@ -31,12 +32,14 @@ const LABEL_CLASSES = "text-[0.83rem] font-semibold text-foreground";
 
 export function RegisterForm() {
   const router = useRouter();
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
   const {
     register,
     control,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
@@ -53,16 +56,31 @@ export function RegisterForm() {
     mode: "onTouched",
   });
 
+  const district = useWatch({ control, name: "district" });
+
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
     try {
+      let avatarUrl = values.avatarUrl;
+      if (avatarFile && !avatarUrl) {
+        const image = new FormData();
+        image.append("image", avatarFile);
+        const response = await fetch("/api/avatar", { method: "POST", body: image });
+        const result = await response.json() as { url?: string; error?: string };
+        if (!response.ok || !result.url) {
+          setFormError(result.error ?? "Photo upload failed. Please try again.");
+          return;
+        }
+        avatarUrl = result.url;
+        setValue("avatarUrl", avatarUrl);
+      }
       // Only profile fields are sent. `role` and `status` are server-owned and
       // deliberately never included in the sign-up payload.
       const { error } = await authClient.signUp.email({
         name: values.name,
         email: values.email,
         password: values.password,
-        avatarUrl: values.avatarUrl,
+        avatarUrl,
         bloodGroup: values.bloodGroup,
         district: values.district,
         upazila: values.upazila,
@@ -153,32 +171,32 @@ export function RegisterForm() {
           </Field>
         </div>
 
-        <Field data-invalid={Boolean(errors.avatarUrl)}>
-          <FieldLabel htmlFor="avatarUrl" className={LABEL_CLASSES}>
-            Avatar URL{" "}
-            <span className="font-normal text-muted-foreground">(optional)</span>
+        <Field>
+          <FieldLabel htmlFor="avatar-file" className={LABEL_CLASSES}>
+            Profile photo <span className="font-normal text-muted-foreground">(optional)</span>
           </FieldLabel>
           <Input
-            id="avatarUrl"
-            type="url"
-            inputMode="url"
-            autoComplete="url"
-            placeholder="https://example.com/photo.jpg"
-            aria-invalid={Boolean(errors.avatarUrl)}
-            aria-describedby={
-              errors.avatarUrl ? "avatar-url-error" : "avatar-url-help"
-            }
+            id="avatar-file"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            disabled={isSubmitting}
             className={INPUT_CLASSES}
-            {...register("avatarUrl")}
+            onChange={(event) => {
+              const file = event.target.files?.[0] ?? null;
+              setValue("avatarUrl", "");
+              if (file && (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 2 * 1024 * 1024)) {
+                event.target.value = "";
+                setAvatarFile(null);
+                setFormError("Choose a JPEG, PNG or WebP image under 2 MB.");
+                return;
+              }
+              setAvatarFile(file);
+              setFormError(null);
+            }}
           />
-          <FieldDescription id="avatar-url-help" className="text-xs">
-            Paste a link to a profile photo for now. Direct image uploads will
-            replace this field later.
+          <FieldDescription className="text-xs">
+            JPEG, PNG or WebP, up to 2 MB. Your photo is hosted by ImgBB and may be visible to other users. Use a photo you are comfortable sharing.
           </FieldDescription>
-          <FieldError
-            id="avatar-url-error"
-            errors={errors.avatarUrl ? [errors.avatarUrl] : undefined}
-          />
         </Field>
 
         <Field data-invalid={Boolean(errors.bloodGroup)}>
@@ -212,45 +230,38 @@ export function RegisterForm() {
         </Field>
 
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field data-invalid={Boolean(errors.district)}>
-            <FieldLabel htmlFor="district" className={LABEL_CLASSES}>
-              District
-            </FieldLabel>
-            <Input
-              id="district"
-              autoComplete="address-level1"
-              placeholder="e.g. Dhaka"
-              aria-invalid={Boolean(errors.district)}
-              aria-describedby={
-                errors.district ? "district-error" : undefined
-              }
-              className={INPUT_CLASSES}
-              {...register("district")}
-            />
-            <FieldError
-              id="district-error"
-              errors={errors.district ? [errors.district] : undefined}
-            />
-          </Field>
-
-          <Field data-invalid={Boolean(errors.upazila)}>
-            <FieldLabel htmlFor="upazila" className={LABEL_CLASSES}>
-              Upazila
-            </FieldLabel>
-            <Input
-              id="upazila"
-              autoComplete="address-level2"
-              placeholder="e.g. Dhanmondi"
-              aria-invalid={Boolean(errors.upazila)}
-              aria-describedby={errors.upazila ? "upazila-error" : undefined}
-              className={INPUT_CLASSES}
-              {...register("upazila")}
-            />
-            <FieldError
-              id="upazila-error"
-              errors={errors.upazila ? [errors.upazila] : undefined}
-            />
-          </Field>
+          <Controller
+            control={control}
+            name="district"
+            render={({ field }) => (
+              <DistrictSelectField
+                id="register-district"
+                value={field.value}
+                onChange={(value) => {
+                  field.onChange(value);
+                  setValue("upazila", "", { shouldDirty: true });
+                }}
+                onBlur={field.onBlur}
+                disabled={isSubmitting}
+                error={errors.district?.message}
+              />
+            )}
+          />
+          <Controller
+            control={control}
+            name="upazila"
+            render={({ field }) => (
+              <UpazilaSelectField
+                id="register-upazila"
+                district={district}
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                disabled={isSubmitting}
+                error={errors.upazila?.message}
+              />
+            )}
+          />
         </div>
 
         <div className="grid gap-5 sm:grid-cols-2">
