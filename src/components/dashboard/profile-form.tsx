@@ -460,7 +460,7 @@ export function ProfileForm({ user }: { user: AppUser }) {
                     icon={UsersRound}
                     label="List me in the available donor directory"
                     stateLabel={field.value ? "Listed" : "Not listed"}
-                    description="Allow administrators to find you when filtering the donor directory for available donors. You stay listed only while both this consent and your availability are on."
+                    description="Allow public donor searches to show your name, photo, blood group, location and self-reported availability. Visitors can save results as a PDF without photos or contact details. Turn this off to remove your listing from future searches."
                     checked={field.value === true}
                     disabled={fieldsDisabled}
                     onChange={(next) => field.onChange(next)}

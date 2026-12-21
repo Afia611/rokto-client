@@ -350,3 +350,6 @@ The homepage, /search and /donation-requests are public. Full donation details r
 
 ### Funding and analytics
 /funding requires an active account and displays only verified sandbox contributions. The Give fund dialog starts a hosted SSLCOMMERZ test checkout through the Express API; no real money is collected. Admin and volunteer dashboards show verified funding totals and daily, weekly and monthly request counts.
+
+### Donor search PDF
+After submitting a donor search with matching results, select **Save results as PDF** and choose Save as PDF in the browser print dialog. The export includes only the displayed page of consenting donors, without avatars, emails or phone numbers. Availability is self-reported and may change.

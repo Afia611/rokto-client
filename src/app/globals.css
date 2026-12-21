@@ -155,3 +155,37 @@
     text-wrap: balance;
   }
 }
+
+/* Print only the current, opted-in donor results; no nav, avatars or chat. */
+@media print {
+  body:has(.rokto-donor-print) *:not(:has(.rokto-donor-print)):not(.rokto-donor-print):not(.rokto-donor-print *) {
+    display: none !important;
+  }
+  body:has(.rokto-donor-print),
+  body:has(.rokto-donor-print) *:has(.rokto-donor-print) {
+    display: block !important;
+    width: auto !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: white !important;
+    color: #221e1d !important;
+  }
+  .rokto-donor-print {
+    display: block !important;
+    font-family: Arial, sans-serif;
+    font-size: 11pt;
+    color: #221e1d;
+    background: white;
+  }
+  .rokto-donor-print h1 { font-size: 22pt; font-weight: 700; color: #8e1b2c; margin-bottom: 12pt; }
+  .rokto-donor-print p { margin: 12pt 0; }
+  .rokto-donor-print table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .rokto-donor-print th, .rokto-donor-print td { text-align: left; border: 1px solid #ccc; padding: 7pt; overflow-wrap: anywhere; }
+  .rokto-donor-print th { font-weight: 700; }
+  .rokto-donor-print tr { break-inside: avoid; }
+  .rokto-donor-print thead { display: table-header-group; }
+}

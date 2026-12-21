@@ -317,7 +317,7 @@ export function RegisterForm() {
 
         <label className="flex gap-2 items-start text-sm">
           <input type="checkbox" className="mt-1 accent-primary" checked={directoryConsent} onChange={event => setDirectoryConsent(event.target.checked)} />
-          <span>Show my name, photo, blood group, location and availability in the public donor directory. You can change this in your profile.</span>
+          <span>Show my name, photo, blood group, location and availability in the public donor directory. Visitors can save results as a PDF (without photos or contact details). Change this in your profile.</span>
         </label>
         <Button
           type="submit"
