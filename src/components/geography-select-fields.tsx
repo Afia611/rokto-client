@@ -8,7 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { DISTRICTS, getUpazilasForDistrict } from "@/lib/geography";
+import { DISTRICTS, getUpazilasForDistrict, districtLabel, upazilaLabel } from "@/lib/geography";
 import { cn } from "@/lib/utils";
 
 const LABEL_CLASSES = "text-[0.83rem] font-semibold text-foreground";
@@ -55,7 +55,7 @@ export function DistrictSelectField({
           ) : null}
           {DISTRICTS.map((district) => (
             <SelectItem key={district} value={district}>
-              {district}
+              {districtLabel(district)}
             </SelectItem>
           ))}
         </SelectContent>
@@ -109,7 +109,7 @@ export function UpazilaSelectField({
           ) : null}
           {upazilas.map((upazila) => (
             <SelectItem key={upazila} value={upazila}>
-              {upazila}
+              {upazilaLabel(district, upazila)}
             </SelectItem>
           ))}
         </SelectContent>

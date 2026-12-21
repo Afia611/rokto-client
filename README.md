@@ -22,8 +22,8 @@ payments/funding remain out of scope.
 - Better Auth 1.7 with the MongoDB adapter and JWT plugin
 - MongoDB Node driver (shared database with the API server)
 - React Hook Form + Zod for form validation
-- `@bangladeshi/bangladesh-address` for the verified 64-district / 496-upazila
-  dataset shared with the API's request validation
+- Bundled Bangladesh GeoCode district/upazila data shared with the API
+  (legacy storage names preserved for compatibility)
 - Fraunces + Manrope variable fonts bundled locally via Fontsource
 
 ## Features
@@ -143,7 +143,7 @@ payments/funding remain out of scope.
   inline field errors from Zod, keyboard-accessible menus/dialogs, scrollable
   tables on small screens, crimson/warm off-white/charcoal Rokto tokens.
 - **Geographic validation** — profile edits and donation request forms/API use
-  the verified `@bangladeshi/bangladesh-address` district/upazila pairs. Legacy
+  the supplied Bangladesh GeoCode district/upazila pairs. Legacy
   free-text profile locations remain visible read-only until replaced.
 
 ## Getting started
@@ -356,3 +356,6 @@ After submitting a donor search with matching results, select **Save results as 
 
 ### Homepage imagery
 The homepage uses a locally bundled AI-generated illustrative photograph (not a real patient or donor photo), with responsive image sizing, a reduced-motion-aware entrance, blood-group shortcuts, and donation coordination steps.
+
+### Bangladesh GeoCode data
+Location options and validation use the assignment-supplied [Bangladesh GeoCode](https://github.com/nuhil/bangladesh-geocode) JSON snapshot (64 districts and 497 upazila rows). Stable internal values preserve earlier Rokto records; updated source labels are shown in dropdowns, with one corrected district typo. Mokamtola is retained as a clearly labeled legacy location for existing records. The two new Thakurgaon entries have no BBS code in the supplied dataset; the app includes them as supplied, without claiming independent official verification. No database migration is required for values previously selected in Rokto. See `GEOCODE-LICENSE.txt`. Both repositories bundle the same data; no runtime geography service is called.
