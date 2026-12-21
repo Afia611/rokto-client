@@ -33,7 +33,7 @@ export default async function HomePage() {
         <div className="relative overflow-hidden rounded-3xl bg-secondary aspect-[5/4] sm:aspect-[3/2] lg:aspect-[5/4]">
           <Image src="/rokto-hero.webp" alt="Illustration of a Bangladeshi donor talking with a healthcare professional in a blood donation clinic" fill sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover object-center" loading="eager" fetchPriority="high" />
           <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-ink/50 to-transparent" />
-          <span className="absolute bottom-4 left-4 text-xs text-white">Illustrative image</span>
+          <span className="absolute top-4 right-4 text-xs text-white">Illustrative image</span>
         </div>
         <div className="relative -mt-8 mx-3 sm:mx-6 rounded-2xl bg-primary text-primary-foreground p-5 sm:p-6 shadow-xl flex items-center gap-4">
           <div className="size-12 rounded-xl bg-white/15 flex items-center justify-center shrink-0"><HeartHandshake className="size-7" /></div>
