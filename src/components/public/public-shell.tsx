@@ -14,6 +14,7 @@ export function PublicShell({ user, children }: { user: AppUser | null; children
         <nav aria-label="Main navigation" className="order-last w-full sm:order-none sm:w-auto flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold">
           <Link href="/donation-requests" className="hover:text-primary">Donation requests</Link>
           <Link href="/search" className="hover:text-primary">Search donors</Link>
+          {active && <Link href="/funding" className="hover:text-primary">Funding</Link>}
         </nav>
         {user ? <UserMenu user={user}/> : <div className="flex items-center gap-2"><Link href="/login" className="text-sm font-semibold px-2">Log in</Link><Button asChild><Link href="/register">Join Rokto</Link></Button></div>}
       </div>

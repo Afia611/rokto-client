@@ -347,3 +347,6 @@ Set `IMGBB_API_KEY` in the client server environment (.env.local locally; Vercel
 
 ### Public pages
 The homepage, /search and /donation-requests are public. Full donation details require an active account; only donors can accept. Donor search requires explicit consent and omits email. Set ROKTO_CONTACT_PHONE in .env.local and in the deployed client environment to display a real contact number. Messages are delivered to the administrator inbox at /dashboard/contact-inbox.
+
+### Funding and analytics
+/funding requires an active account and displays only verified sandbox contributions. The Give fund dialog starts a hosted SSLCOMMERZ test checkout through the Express API; no real money is collected. Admin and volunteer dashboards show verified funding totals and daily, weekly and monthly request counts.

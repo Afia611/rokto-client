@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { FilePlus2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Analytics } from "@/components/dashboard/analytics";
 import { DashboardStats } from "@/components/dashboard/dashboard-stats";
 import { DonorRecentRequests } from "@/components/dashboard/donor-recent-requests";
 import { MatchingRequests } from "@/components/dashboard/matching-requests";
@@ -72,6 +73,7 @@ export default async function DashboardPage() {
       </header>
 
       <DashboardStats />
+      <Analytics />
     </div>
   );
 }

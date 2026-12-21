@@ -139,7 +139,7 @@ export function DashboardStats() {
       label: "Total Funding",
       value: `${stats.totalFunding.toLocaleString("en-US")} ${stats.currency}`,
       description:
-        "Funding collection is not enabled in this phase, so this placeholder is intentionally 0 BDT.",
+        "Verified sandbox contributions only (no real money collected).",
       icon: Wallet,
       tone: "bg-warning-soft text-warning",
     },

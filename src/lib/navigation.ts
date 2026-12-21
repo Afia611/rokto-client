@@ -2,6 +2,7 @@ import {
   ClipboardList,
   Mail,
   House,
+  Wallet,
   Droplets,
   FilePlus2,
   HeartHandshake,
@@ -65,5 +66,5 @@ export const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
 };
 
 export function getNavForRole(role: UserRole): NavItem[] {
-  return [...NAV_BY_ROLE[role], { label: "Visit website", href: "/", icon: House }];
+  return [...NAV_BY_ROLE[role], { label: "Funding", href: "/funding", icon: Wallet }, { label: "Visit website", href: "/", icon: House }];
 }
