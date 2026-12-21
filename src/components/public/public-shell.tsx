@@ -20,11 +20,11 @@ export function PublicShell({ user, children }: { user: AppUser | null; children
       </div>
     </header>
     <main className="flex-1">{children}</main>
-    <footer className="bg-sidebar text-sidebar-foreground mt-12 pb-20 pt-10">
+    <footer className="bg-ink text-cream mt-12 pb-24 pt-12">
       <div className="mx-auto max-w-7xl px-5 sm:px-8 grid gap-8 sm:grid-cols-3">
-        <div><BrandLockup tone="cream"/><p className="mt-4 text-sm text-sidebar-foreground/75 max-w-xs">A community-led blood donation network for Bangladesh. Coordinate responsibly with qualified healthcare professionals.</p></div>
-        <div className="grid gap-3 text-sm self-start"><p className="font-semibold">Explore Rokto</p><Link href="/donation-requests">Donation requests</Link><Link href="/search">Donor directory</Link><Link href="/#contact">Contact us</Link></div>
-        <div className="grid gap-3 text-sm self-start"><p className="font-semibold">Your account</p><Link href={active ? "/dashboard" : "/login"}>{active ? "Dashboard" : "Sign in"}</Link><Link href="/register">Join as a donor</Link><p className="text-sidebar-foreground/65">© {new Date().getFullYear()} Rokto</p></div>
+        <div><BrandLockup tone="cream"/><p className="mt-4 text-sm text-cream/75 max-w-xs">A community-led blood donation network for Bangladesh. Coordinate responsibly with qualified healthcare professionals.</p></div>
+        <div className="grid gap-3 text-sm self-start [&_a]:w-fit [&_a]:hover:underline [&_a]:underline-offset-4"><p className="font-semibold">Explore Rokto</p><Link href="/donation-requests">Donation requests</Link><Link href="/search">Donor directory</Link><Link href="/#contact">Contact us</Link></div>
+        <div className="grid gap-3 text-sm self-start [&_a]:w-fit [&_a]:hover:underline [&_a]:underline-offset-4"><p className="font-semibold">Your account</p><Link href={active ? "/dashboard" : "/login"}>{active ? "Dashboard" : "Sign in"}</Link><Link href="/register">Join as a donor</Link><p className="text-cream/70">© {new Date().getFullYear()} Rokto</p></div>
       </div>
     </footer>
   </div>

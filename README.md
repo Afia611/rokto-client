@@ -353,3 +353,6 @@ The homepage, /search and /donation-requests are public. Full donation details r
 
 ### Donor search PDF
 After submitting a donor search with matching results, select **Save results as PDF** and choose Save as PDF in the browser print dialog. The export includes only the displayed page of consenting donors, without avatars, emails or phone numbers. Availability is self-reported and may change.
+
+### Homepage imagery
+The homepage uses a locally bundled AI-generated illustrative photograph (not a real patient or donor photo), with responsive image sizing, a reduced-motion-aware entrance, blood-group shortcuts, and donation coordination steps.
