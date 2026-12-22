@@ -1,6 +1,5 @@
 import { GEOCODE } from "./geocode-data";
 
-/** Source labels come from Bangladesh GeoCode; stable values protect existing MongoDB records. */
 const ordered = [...GEOCODE].sort((a, b) => a.label.localeCompare(b.label, "en"));
 const districtMap = new Map(ordered.map(d => [d.value, d]));
 export const DISTRICTS: readonly string[] = Object.freeze(ordered.map(d => d.value));

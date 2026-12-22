@@ -19,10 +19,6 @@ export interface NavItem {
   icon: LucideIcon;
 }
 
-/**
- * Role-specific navigation. Authorization for every destination is always
- * re-checked on the server; hiding a link is only a usability aid.
- */
 export const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
   donor: [
     { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },

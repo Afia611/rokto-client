@@ -3,10 +3,7 @@
 import { BLOOD_GROUPS } from "@/lib/blood";
 import { cn } from "@/lib/utils";
 
-/**
- * Accessible radio group presenting all eight blood groups. Works with
- * React Hook Form's `Controller` (value / onChange / onBlur).
- */
+
 export function BloodGroupPicker({
   name,
   value,

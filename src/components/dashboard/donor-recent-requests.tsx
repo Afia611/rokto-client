@@ -20,11 +20,6 @@ type LoadedResult =
   | { key: string; kind: "success"; data: DonationRequestsListResponse }
   | { key: string; kind: "error"; status: number; message: string };
 
-/**
- * Donor dashboard section showing the three newest own requests using the
- * shared request table. The whole section is hidden when the donor has no
- * requests yet.
- */
 export function DonorRecentRequests({
   role,
   currentUserId,

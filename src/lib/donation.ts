@@ -1,7 +1,3 @@
-/**
- * Blood donation request statuses. Keep in sync with blood-donation-server
- * (`src/lib/donation.ts`).
- */
 export const DONATION_REQUEST_STATUSES = [
   "pending",
   "inprogress",

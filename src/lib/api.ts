@@ -71,10 +71,7 @@ export interface DonationMatchingResponse {
   requests: DonationRequestRecord[];
 }
 
-/**
- * Read-only projection of an accepted commitment (API allowlist). Never
- * contains requester contact details, request messages or donor fields.
- */
+
 export interface DonationCommitmentRecord {
   id: string;
   bloodGroup: BloodGroup;
@@ -95,7 +92,6 @@ export interface DonationCommitmentsListResponse {
   pagination: Pagination;
 }
 
-/** Privacy-minimal projection returned by the public share endpoint. */
 export interface PublicDonationShareRecord {
   id: string;
   bloodGroup: BloodGroup;
@@ -201,11 +197,6 @@ function getApiBaseUrl(): string {
   return raw.replace(/\/+$/, "");
 }
 
-/**
- * Requests a brand-new short-lived JWT from Better Auth. The JWT endpoint is
- * same-origin, authenticated by the httpOnly session cookie, and never cached
- * in browser storage.
- */
 async function getFreshJwt(): Promise<string | null> {
   let response: Response;
   try {
@@ -250,17 +241,10 @@ async function getFreshJwt(): Promise<string | null> {
 }
 
 interface ApiFetchOptions extends Omit<RequestInit, "body" | "headers"> {
-  /** Plain JSON body; serialized automatically. */
   body?: unknown;
   headers?: HeadersInit;
 }
 
-/**
- * Authenticated fetch helper for blood-donation-server.
- * - obtains a fresh Better Auth JWT for every call
- * - sends it as `Authorization: Bearer <token>`
- * - normalizes errors into ApiError
- */
 export async function apiFetch<T>(
   path: string,
   options: ApiFetchOptions = {},
@@ -346,11 +330,6 @@ function readDownloadFilename(
   return candidate.length > 0 ? candidate : fallback;
 }
 
-/**
- * Authenticated binary download helper (used for `.ics` calendar files).
- * Uses the same short-lived JWT pattern as `apiFetch`, never sends cookies,
- * and still surfaces server error envelopes as `ApiError`.
- */
 export async function apiDownload(
   path: string,
   fallbackFilename: string,
@@ -415,11 +394,6 @@ interface PublicFetchOptions {
   timeoutMs?: number;
 }
 
-/**
- * Unauthenticated fetch helper for public endpoints (for example the Rokto
- * Guide chat). Never requests a JWT, never sends cookies, and enforces an
- * optional client-side timeout so a slow response falls back gracefully.
- */
 export async function publicApiFetch<T>(
   path: string,
   options: PublicFetchOptions = {},

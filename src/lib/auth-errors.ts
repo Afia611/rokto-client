@@ -4,10 +4,6 @@ interface AuthClientErrorShape {
   status?: number;
 }
 
-/**
- * Maps Better Auth client errors to concise, human-readable copy without
- * leaking whether an email exists (except on explicit sign-up conflicts).
- */
 export function describeAuthError(
   error: AuthClientErrorShape,
   context: "sign-in" | "sign-up",

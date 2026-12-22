@@ -42,10 +42,6 @@ const DONATION_DATE_FORMATTER = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
 });
 
-/**
- * Formats a Bangladesh local `YYYY-MM-DD` date without parsing it as UTC, so
- * the calendar day never shifts in the viewer's timezone.
- */
 export function formatLocalDate(value: string | null | undefined): string {
   if (!value) return "—";
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -65,7 +61,6 @@ export function formatLocalDate(value: string | null | undefined): string {
   return DONATION_DATE_FORMATTER.format(date);
 }
 
-/** Formats a local 24-hour `HH:mm` time as a readable 12-hour time. */
 export function formatLocalTime(value: string | null | undefined): string {
   if (!value) return "—";
   const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value);

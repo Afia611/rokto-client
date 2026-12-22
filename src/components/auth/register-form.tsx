@@ -75,8 +75,6 @@ export function RegisterForm() {
         avatarUrl = result.url;
         setValue("avatarUrl", avatarUrl);
       }
-      // Only profile fields are sent. `role` and `status` are server-owned and
-      // deliberately never included in the sign-up payload.
       const { error } = await authClient.signUp.email({
         name: values.name,
         email: values.email,

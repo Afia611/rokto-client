@@ -14,7 +14,6 @@ export default async function RegisterPage() {
     redirect("/dashboard");
   }
   if (user) {
-    // A blocked account's stale session should be cleared from the login page.
     redirect("/login?reason=blocked");
   }
 

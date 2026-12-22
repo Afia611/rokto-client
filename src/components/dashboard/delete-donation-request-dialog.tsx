@@ -25,10 +25,6 @@ import {
 import { formatLocalDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-/**
- * Shared confirmation dialog for deleting a donation request. Used by both
- * the request table and the details page.
- */
 export function DeleteDonationRequestDialog({
   request,
   open,

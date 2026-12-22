@@ -9,11 +9,6 @@ export const metadata: Metadata = {
     "A privacy-minimal public summary of a pending blood donation request on Rokto: blood group, district/upazila and donation date only.",
 };
 
-/**
- * Public shareable view for a pending donation request. It never requires a
- * session and only renders the privacy-minimal projection returned by
- * `GET /api/public/donation-requests/:id`.
- */
 export default async function PublicRequestPage({
   params,
 }: {

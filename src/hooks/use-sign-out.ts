@@ -5,10 +5,6 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 
-/**
- * Ends the Better Auth session and returns the visitor to /login. Tokens are
- * never kept in browser storage; only the httpOnly session cookie exists.
- */
 export function useSignOut() {
   const router = useRouter();
   const [isPending, setIsPending] = useState(false);

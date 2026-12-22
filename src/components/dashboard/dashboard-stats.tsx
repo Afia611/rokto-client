@@ -24,11 +24,6 @@ type LoadedResult =
   | { key: string; kind: "success"; data: DashboardStatsResponse["stats"] }
   | { key: string; kind: "error"; status: number; message: string };
 
-/**
- * Live, database-backed totals for administrators and volunteers. Total
- * funding is intentionally `0 BDT` because payments/funding are not part of
- * this phase.
- */
 export function DashboardStats() {
   const [result, setResult] = useState<LoadedResult | null>(null);
   const [reloadToken, setReloadToken] = useState(0);

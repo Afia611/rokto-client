@@ -16,8 +16,6 @@ export default async function LoginPage({
   const params = await searchParams;
   const next = typeof params.next === "string" && (params.next === "/funding" || /^\/donation-requests\/[0-9a-fA-F]{24}$/.test(params.next)) ? params.next : "/dashboard";
 
-  // Active sessions skip the login screen. Blocked sessions stay here so the
-  // visitor can see why access stopped and end the stale session.
   if (user?.status === "active") {
     redirect(next);
   }

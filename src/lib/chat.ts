@@ -1,10 +1,5 @@
 import { publicApiFetch } from "./api";
 
-/**
- * Client-side chat constants and static fallback content for Rokto Guide.
- * Keep the limits in sync with blood-donation-server (`src/lib/chat.ts`).
- */
-
 export const CHAT_MAX_MESSAGE_LENGTH = 1000;
 export const CHAT_MAX_HISTORY_MESSAGES = 10;
 export const CHAT_MAX_TOTAL_CHARACTERS = 4000;
@@ -62,11 +57,6 @@ export const CHAT_SOURCES: ChatSource[] = [
   { title: "WHO — Blood products: Blood donation (Q&A)", url: WHO_DONATION_FAQ_URL },
 ];
 
-/**
- * Curated static FAQ shown when the AI route is unavailable (missing API key,
- * quota, timeout, provider failure, offline, etc.). Content is based on the
- * same WHO sources as the server's curated knowledge.
- */
 export interface StaticFaqItem {
   id: string;
   question: Record<ChatLocale, string>;
@@ -158,11 +148,6 @@ export const STATIC_FAQ: StaticFaqItem[] = [
   },
 ];
 
-/**
- * Builds a provider payload that respects the server's message-count and
- * total-character limits, keeping the newest messages. The newest message is
- * always the user's current question.
- */
 export function buildChatPayload(messages: ChatMessage[]): ChatMessage[] {
   const selected: ChatMessage[] = [];
   let totalCharacters = 0;

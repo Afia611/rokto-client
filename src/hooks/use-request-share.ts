@@ -4,10 +4,6 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { shareRequest, type ShareableRequest } from "@/lib/share";
 
-/**
- * Shared client-side share action with native-sheet / clipboard fallback and
- * privacy-preserving toast feedback. Only one share can be in flight at once.
- */
 export function useRequestShare() {
   const [sharingId, setSharingId] = useState<string | null>(null);
 

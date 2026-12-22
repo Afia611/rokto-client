@@ -33,7 +33,6 @@ export function toAppUser(record: Record<string, unknown>): AppUser {
     bloodGroup: normalizeBloodGroup(record.bloodGroup),
     district: readText(record.district),
     upazila: readText(record.upazila),
-    // Conservative defaults: only an explicit `true` opts in to either flag.
     availableForDonation: record.availableForDonation === true,
     directoryConsent: record.directoryConsent === true,
     role: normalizeRole(record.role),
@@ -43,15 +42,10 @@ export function toAppUser(record: Record<string, unknown>): AppUser {
   };
 }
 
-/**
- * Resolves the Better Auth session against the database for the current
- * request. Deduplicated per render with React `cache`.
- */
 export const getCurrentUser = cache(async (): Promise<AppUser | null> => {
-  // Read request headers first: this marks the route as dynamic during builds
-  // before any server environment or database configuration is resolved.
+  
   const requestHeaders = await headers();
-  const auth = getAuth();
+  const auth = await getAuth();
   const session = await auth.api.getSession({
     headers: requestHeaders,
   });
@@ -60,10 +54,6 @@ export const getCurrentUser = cache(async (): Promise<AppUser | null> => {
   return toAppUser(session.user as unknown as Record<string, unknown>);
 });
 
-/**
- * Server-side guard for protected pages. Redirects unauthenticated visitors
- * to /login and blocked accounts to /login?reason=blocked.
- */
 export async function requireActiveUser(): Promise<AppUser> {
   const user = await getCurrentUser();
   if (!user) {

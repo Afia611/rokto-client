@@ -94,7 +94,6 @@ function readSavedProfile(
     bloodGroup: user.bloodGroup ?? "",
     district: user.district ?? "",
     upazila: user.upazila ?? "",
-    // Conservative defaults: only an explicit `true` opts in.
     availableForDonation: user.availableForDonation === true,
     directoryConsent: user.directoryConsent === true,
   };
@@ -112,10 +111,7 @@ function toDisplayValues(profile: SavedProfile): ProfileFormValues {
   };
 }
 
-/**
- * Edit mode only offers values from the verified Bangladesh dataset. Older
- * free-text profile locations stay visible read-only until replaced.
- */
+
 function toEditableValues(profile: SavedProfile): ProfileFormValues {
   const district = isValidDistrict(profile.district) ? profile.district : "";
   const upazila =
@@ -205,8 +201,7 @@ export function ProfileForm({ user }: { user: AppUser }) {
       toast.success("Profile updated.", {
         description: "Your changes are now live across the workspace.",
       });
-      // Re-renders server components (layout + page) with fresh database data.
-      router.refresh();
+        router.refresh();
     } catch (error) {
       setSubmitError(getErrorMessage(error));
     }

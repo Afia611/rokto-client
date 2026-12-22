@@ -56,11 +56,6 @@ type LoadedResult =
       status: number;
     };
 
-/**
- * Shared, server-paginated request browser for both "My donation requests"
- * and the admin/volunteer review queue. Newest-first ordering and status
- * filtering happen on the API; changing the filter resets to page 1.
- */
 export function DonationRequestsBrowser({
   mode,
   viewerRole,

@@ -13,11 +13,6 @@ import {
 } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-/**
- * Valid `inprogress -> done|canceled` controls. Rendered only while a request
- * is in progress; pending requests must be accepted by a donor first and
- * completed/canceled requests are terminal.
- */
 export function RequestStatusActions({
   request,
   onChanged,

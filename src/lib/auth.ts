@@ -7,7 +7,7 @@ import { jwt } from "better-auth/plugins";
 import { ObjectId, type Filter } from "mongodb";
 import { isBloodGroup } from "./blood";
 import { isValidDistrict, isValidUpazilaForDistrict } from "./geography";
-import { getMongoDb } from "./mongo";
+import { getMongoClient, getMongoDb } from "./mongo";
 import { getServerEnv } from "./server-env";
 
 const SESSION_DURATION_SECONDS = 60 * 60 * 24 * 7; // 7 days
@@ -37,8 +37,7 @@ function createAuth() {
     basePath: "/api/auth",
     secret: env.betterAuthSecret,
 
-    // MongoDB Atlas adapter. Transactions are disabled so the app also works
-    // against a standalone MongoDB instance during local development.
+    
     database: mongodbAdapter(db, { transaction: false }),
 
     emailAndPassword: {
@@ -51,7 +50,7 @@ function createAuth() {
     session: {
       expiresIn: SESSION_DURATION_SECONDS,
       updateAge: SESSION_UPDATE_AGE_SECONDS,
-      // Disabled so role and status are always read from the current DB row.
+      
       cookieCache: { enabled: false },
     },
 
@@ -61,8 +60,7 @@ function createAuth() {
         district: { type: "string", required: false, input: true },
         upazila: { type: "string", required: false, input: true },
         avatarUrl: { type: "string", required: false, input: true },
-        // Opt-in donor flags. Conservative false defaults; availability never
-        // implies medical eligibility and directory consent is separate.
+        
         availableForDonation: {
           type: "boolean",
           required: false,
@@ -75,8 +73,7 @@ function createAuth() {
           defaultValue: false,
           input: true,
         },
-        // Server-owned fields: rejected by Better Auth if a client tries to
-        // send them during sign-up or profile update.
+        
         role: {
           type: "string",
           required: false,
@@ -95,7 +92,7 @@ function createAuth() {
     databaseHooks: {
       user: {
         create: {
-          // Force least-privilege defaults regardless of adapter defaults.
+          
           before: async (user) => {
             const data = user as unknown as Record<string, unknown>;
             if (
@@ -114,7 +111,7 @@ function createAuth() {
       },
       session: {
         create: {
-          // Refuse to issue a session for a missing or blocked account.
+          
           before: async (session) => {
             const userId = String(session.userId);
             const existing = await db
@@ -143,17 +140,16 @@ function createAuth() {
     plugins: [
       jwt({
         jwt: {
-          // The Express server verifies these exact issuer and audience values.
+          
           issuer: env.betterAuthUrl,
           audience: env.betterAuthUrl,
           expirationTime: JWT_EXPIRATION,
         },
         jwks: {
-          // Matches Better Auth's default signing algorithm; pinned for clarity.
+          
           keyPairConfig: { alg: "EdDSA", crv: "Ed25519" },
         },
       }),
-      // Must stay last so server-side auth calls can write cookies in actions.
       nextCookies(),
     ],
   });
@@ -165,13 +161,12 @@ const globalForAuth = globalThis as typeof globalThis & {
   __roktAuth?: Auth;
 };
 
-/**
- * Lazy singleton so builds succeed without credentials and every runtime
- * request gets a fully configured instance.
- */
-export function getAuth(): Auth {
+export async function getAuth(): Promise<Auth> {
+  await getMongoClient().connect();
+
   if (!globalForAuth.__roktAuth) {
     globalForAuth.__roktAuth = createAuth();
   }
+
   return globalForAuth.__roktAuth;
 }

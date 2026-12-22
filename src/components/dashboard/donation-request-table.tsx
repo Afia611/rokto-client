@@ -33,12 +33,6 @@ const HEAD_CLASSES =
 const ICON_ACTION_CLASSES =
   "size-8 rounded-lg border-border bg-card text-muted-foreground hover:border-primary/30 hover:bg-primary/[0.06] hover:text-primary";
 
-/**
- * Shared blood donation request table. Columns and actions adapt to the
- * viewer's role: owners and administrators can edit/delete, volunteers get
- * view + valid status updates only, and donor contact details are rendered
- * only while a request is in progress.
- */
 export function DonationRequestTable({
   requests,
   viewerRole,

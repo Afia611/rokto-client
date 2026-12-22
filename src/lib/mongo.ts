@@ -7,10 +7,6 @@ const globalForMongo = globalThis as typeof globalThis & {
   __roktMongoUri?: string;
 };
 
-/**
- * Reuses a single MongoClient across hot reloads in development and across
- * route handlers in production. Connection is established lazily by the driver.
- */
 export function getMongoClient(): MongoClient {
   const { mongodbUri } = getServerEnv();
 
@@ -29,7 +25,6 @@ export function getMongoClient(): MongoClient {
   return globalForMongo.__roktMongoClient;
 }
 
-/** Shared database used by both Better Auth and the Express API. */
 export function getMongoDb(): Db {
   const { mongodbDbName } = getServerEnv();
   return getMongoClient().db(mongodbDbName);

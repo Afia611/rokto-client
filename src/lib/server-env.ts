@@ -23,11 +23,6 @@ export function normalizeBaseUrl(value: string): string {
 
 let cachedEnv: ServerEnv | null = null;
 
-/**
- * Validated server environment, resolved lazily so `next build` never needs
- * real credentials at module-evaluation time. Requests fail loudly if a
- * required variable is missing.
- */
 export function getServerEnv(): ServerEnv {
   if (cachedEnv) return cachedEnv;
 

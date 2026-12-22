@@ -75,8 +75,6 @@ export function SidebarNav({
         return (
           <li key={item.href}>
             {anchor ? (
-              // Native anchors handle in-page hash scrolling reliably; this is
-              // used for the volunteer notes shortcut on the overview page.
               <a
                 href={item.href}
                 onClick={onNavigate}

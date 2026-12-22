@@ -27,13 +27,7 @@ type LoadedResult =
   | { key: string; kind: "success"; data: DonationMatchingResponse }
   | { key: string; kind: "error"; status: number; message: string };
 
-/**
- * Donor dashboard section listing up to three pending requests that match
- * the donor's registered blood group (same upazila/district prioritized).
- * Matching is based only on the recorded blood group and never makes a
- * medical compatibility or eligibility claim. The shared request table is
- * reused, so a matching donor only ever gets View and Share actions.
- */
+
 export function MatchingRequests({
   role,
   currentUserId,

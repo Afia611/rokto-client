@@ -124,8 +124,6 @@ export function UsersManager({ currentUserId }: { currentUserId: string }) {
     });
     if (normalizedSearch) params.set("search", normalizedSearch);
     if (statusFilter !== "all") params.set("status", statusFilter);
-    // Server narrows to active donors who are available AND have explicitly
-    // consented to be listed. Self-reported, never a medical eligibility claim.
     if (availabilityFilter === "available") params.set("available", "true");
 
     apiFetch<UsersListResponse>(`/api/users?${params.toString()}`, {
