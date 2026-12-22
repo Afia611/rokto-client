@@ -151,16 +151,35 @@ export const STATIC_FAQ: StaticFaqItem[] = [
 export function buildChatPayload(messages: ChatMessage[]): ChatMessage[] {
   const selected: ChatMessage[] = [];
   let totalCharacters = 0;
+
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index];
+
     if (!message) continue;
     if (selected.length >= CHAT_MAX_HISTORY_MESSAGES) break;
-    if (totalCharacters + message.content.length > CHAT_MAX_TOTAL_CHARACTERS) {
+
+    const content = message.content
+      .trim()
+      .slice(0, CHAT_MAX_MESSAGE_LENGTH);
+
+    if (!content) continue;
+
+    if (totalCharacters + content.length > CHAT_MAX_TOTAL_CHARACTERS) {
       break;
     }
-    selected.unshift(message);
-    totalCharacters += message.content.length;
+
+    selected.unshift({
+      role: message.role,
+      content,
+    });
+
+    totalCharacters += content.length;
   }
+
+  if (selected[0]?.role === "assistant") {
+    selected.shift();
+  }
+
   return selected;
 }
 
