@@ -5,15 +5,15 @@ import { BrandLockup } from "@/components/brand/logo";
 const HIGHLIGHTS = [
   {
     icon: ShieldCheck,
-    text: "Role-based access that is enforced on the server, not just the screen.",
+    text: "A trusted space for donors, volunteers and coordinators.",
   },
   {
     icon: MapPin,
-    text: "District and upazila kept current, so coordination starts in the right place.",
+    text: "Connect with donors in your local community.",
   },
   {
     icon: Sparkles,
-    text: "All eight blood groups, with a profile that stays yours to maintain.",
+    text: "Every blood group matters. Every donor makes a difference.",
   },
 ];
 

@@ -83,8 +83,7 @@ export function LoginForm({
         Sign in to your workspace.
       </h1>
       <p className="mt-3.5 text-[0.95rem] leading-relaxed text-muted-foreground">
-        Use the email and password you registered with. Your session is kept in
-        a secure, same-site cookie.
+        Welcome! Sign in to connect with your community and make a difference.
       </p>
 
       {showBlockedNotice ? (
