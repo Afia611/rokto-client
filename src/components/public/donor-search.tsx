@@ -6,6 +6,7 @@ import { Download, MapPin, Search } from "lucide-react";
 import { BloodGroupPicker } from "@/components/blood-group-picker";
 import { DistrictSelectField, UpazilaSelectField } from "@/components/geography-select-fields";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
+import { CardGridSkeleton } from "@/components/public/card-grid-skeleton";
 import { Button } from "@/components/ui/button";
 import { getInitials } from "@/lib/format";
 import { publicApiFetch, getErrorMessage, type Pagination } from "@/lib/api";
@@ -79,7 +80,7 @@ export function DonorSearch({ initialGroup = "" }: { initialGroup?: string }) {
       </fieldset>
     </form>
     {error && <p role="alert" className="mt-5 text-destructive">{error}</p>}
-    {pending && <p role="status" className="mt-5">Searching consenting donors…</p>}
+    {pending && <div className="mt-5"><CardGridSkeleton label="Searching consenting donors…" /></div>}
     {result && <section className="mt-9" aria-label="Search results">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-2xl">
@@ -88,11 +89,11 @@ export function DonorSearch({ initialGroup = "" }: { initialGroup?: string }) {
         </div>
         {result.donors.length > 0 && <Button variant="outline" size="lg" type="button" className="h-10" onClick={printResults}><Download className="size-4" /> Save results as PDF</Button>}
       </div>
-      {result.donors.length === 0 ? <div className="bg-card border border-border rounded-xl mt-5 p-6">
+      {result.donors.length === 0 ? <div className="rokto-enter bg-card border border-border rounded-xl mt-5 p-6">
         <p className="font-semibold">No consenting donors match these filters.</p><p className="text-sm mt-2 text-muted-foreground">Try a different location, or browse open blood requests.</p>
         <Button asChild variant="outline" className="mt-4"><Link href="/donation-requests">Browse requests</Link></Button>
-      </div> : <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-6">
-        {result.donors.map(d => <article key={d.id} className="bg-card border border-border rounded-2xl p-5 flex flex-col gap-4">
+      </div> : <div className="rokto-stagger grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-6">
+        {result.donors.map(d => <article key={d.id} className="rokto-lift bg-card border border-border rounded-2xl p-5 flex flex-col gap-4 min-w-0">
           <div className="flex items-center gap-3 min-w-0">
             <Avatar className="size-12 shrink-0">{d.avatarUrl && <AvatarImage src={d.avatarUrl} alt="" referrerPolicy="no-referrer" />}<AvatarFallback>{getInitials(d.name)}</AvatarFallback></Avatar>
             <h3 className="font-semibold break-words min-w-0 flex-1">{d.name}</h3>

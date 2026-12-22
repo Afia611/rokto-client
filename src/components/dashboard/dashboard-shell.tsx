@@ -147,7 +147,7 @@ export function DashboardShell({
         </header>
 
         <main className="flex-1 px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
-          <div className="mx-auto w-full max-w-6xl">{children}</div>
+          <div className="rokto-workspace-content mx-auto w-full max-w-6xl">{children}</div>
         </main>
 
         <footer className="px-4 pb-6 text-center text-xs text-muted-foreground sm:px-6 lg:px-10 lg:text-left">

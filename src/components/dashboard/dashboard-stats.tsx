@@ -148,13 +148,13 @@ export function DashboardStats() {
   ];
 
   return (
-    <div className="grid gap-5 md:grid-cols-3">
+    <div className="rokto-stagger grid gap-5 md:grid-cols-3">
       {cards.map((card) => {
         const Icon = card.icon;
         return (
           <article
             key={card.label}
-            className="rounded-2xl border border-border bg-card p-6"
+            className="rokto-lift rounded-2xl border border-border bg-card p-6"
           >
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">

@@ -30,7 +30,7 @@ export function RequestDetail({id,user}:{id:string;user:AppUser}){
     <Link href="/donation-requests" className="text-primary text-sm font-semibold">← All donation requests</Link>
     {!dialog&&error&&<div role="alert" className="mt-5 p-4 rounded-lg border border-destructive text-destructive">{error}<Button variant="outline" className="ml-3" onClick={()=>{setError("");setReload(v=>v+1)}}>Refresh</Button></div>}
     {!record&&!error&&<p role="status" className="mt-6">Loading request…</p>}
-    {record&&<div className="bg-card border border-border rounded-2xl p-6 sm:p-9 mt-5">
+    {record&&<div className="rokto-enter bg-card border border-border rounded-2xl p-6 sm:p-9 mt-5">
       <div className="flex flex-wrap justify-between gap-3 items-center"><span className="font-display text-3xl bg-primary text-primary-foreground rounded-xl px-4 py-3">{record.bloodGroup}</span><span className="capitalize font-semibold">{record.status==="inprogress"?"In progress":record.status}</span></div>
       <h1 className="font-display text-4xl mt-5">Blood request for {record.recipientName}</h1>
       <dl className="mt-7 grid sm:grid-cols-2 gap-5">
